@@ -116,8 +116,14 @@ pub fn get_engine_config(app: AppHandle) -> EngineConfigDto {
 #[tauri::command]
 pub fn set_engine_config(app: AppHandle, config: EngineConfigDto) -> Result<(), String> {
     let engine = app.state::<Engine>();
+    #[cfg(not(target_os = "android"))]
     if engine.running.load(Ordering::SeqCst) {
         return Err("Motor çalışırken ayar değiştirilemez; önce durdurun".into());
+    }
+    #[cfg(target_os = "android")]
+    {
+        engine.all_sites_flag.store(config.all_sites, Ordering::SeqCst);
+        engine.quic_block_flag.store(config.quic_engelle, Ordering::SeqCst);
     }
     let mut ec = load_engine_config(&app);
     ec.pasif_savunma = config.pasif_savunma;
@@ -928,6 +934,33 @@ fn blacklist_path(app: &AppHandle) -> PathBuf {
     app_dir(app).join("blacklist.txt")
 }
 
+fn passthrough_path(app: &AppHandle) -> PathBuf {
+    app_dir(app).join("passthrough.txt")
+}
+
+fn load_passthrough_file(app: &AppHandle) -> Vec<String> {
+    let Ok(text) = std::fs::read_to_string(passthrough_path(app)) else {
+        return Vec::new();
+    };
+    let mut list: Vec<String> = text
+        .lines()
+        .map(|l| l.trim().trim_end_matches('.').to_ascii_lowercase())
+        .filter(|l| !l.is_empty() && l.contains('.') && !l.contains(' '))
+        .collect();
+    list.sort();
+    list.dedup();
+    list
+}
+
+fn sync_passthrough_from_disk(app: &AppHandle, engine: &Engine) {
+    let disk = load_passthrough_file(app);
+    if let Ok(mut set) = engine.passthrough_domains.write() {
+        for d in disk {
+            set.insert(d);
+        }
+    }
+}
+
 fn profiles_path(app: &AppHandle) -> PathBuf {
     app_dir(app).join("profiles.json")
 }
@@ -1452,6 +1485,84 @@ fn save_blacklist(app: &AppHandle, domains: &[String]) -> Result<(), String> {
         .map_err(|e| format!("kaydedilemedi: {e}"))
 }
 
+#[tauri::command]
+pub fn get_failed_connections(
+    engine: tauri::State<Engine>,
+) -> Vec<anticore_core::proxy::FailedConnectionEntry> {
+    if let Ok(guard) = engine.last_proxy_stats.lock() {
+        if let Some(ref stats) = *guard {
+            return stats.failed_connections();
+        }
+    }
+    Vec::new()
+}
+
+#[tauri::command]
+pub fn clear_failed_connections(engine: tauri::State<Engine>) {
+    if let Ok(guard) = engine.last_proxy_stats.lock() {
+        if let Some(ref stats) = *guard {
+            stats.clear_failed_connections();
+        }
+    }
+}
+
+#[tauri::command]
+pub fn get_passthrough_domains(app: AppHandle, engine: tauri::State<Engine>) -> Vec<String> {
+    let mut set: std::collections::HashSet<String> = load_passthrough_file(&app).into_iter().collect();
+    if let Ok(mem) = engine.passthrough_domains.read() {
+        for d in mem.iter() {
+            set.insert(d.clone());
+        }
+    }
+    let mut list: Vec<String> = set.into_iter().collect();
+    list.sort();
+    list
+}
+
+#[tauri::command]
+pub fn add_passthrough_domain(
+    app: AppHandle,
+    engine: tauri::State<Engine>,
+    domain: String,
+) -> Result<(), String> {
+    let clean = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+    if clean.is_empty() || !clean.contains('.') || clean.contains(' ') {
+        return Err("Geçersiz domain".into());
+    }
+    let mut list = load_passthrough_file(&app);
+    if !list.contains(&clean) {
+        list.push(clean.clone());
+        list.sort();
+        std::fs::write(passthrough_path(&app), list.join("\n"))
+            .map_err(|e| format!("kaydedilemedi: {e}"))?;
+    }
+    if let Ok(mut mem) = engine.passthrough_domains.write() {
+        mem.insert(clean.clone());
+    }
+    app.emit("log", format!("[+] düz geçiş muafiyetine eklendi: {clean}")).ok();
+    Ok(())
+}
+
+#[tauri::command]
+pub fn remove_passthrough_domain(
+    app: AppHandle,
+    engine: tauri::State<Engine>,
+    domain: String,
+) -> Result<(), String> {
+    let clean = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+    let list: Vec<String> = load_passthrough_file(&app)
+        .into_iter()
+        .filter(|d| d != &clean)
+        .collect();
+    std::fs::write(passthrough_path(&app), list.join("\n"))
+        .map_err(|e| format!("kaydedilemedi: {e}"))?;
+    if let Ok(mut mem) = engine.passthrough_domains.write() {
+        mem.remove(&clean);
+    }
+    app.emit("log", format!("[-] düz geçiş muafiyetinden çıkarıldı: {clean}")).ok();
+    Ok(())
+}
+
 // ---------- motor ----------
 
 pub fn start_engine_sync(app: AppHandle, profile_id: String) -> Result<(), String> {
@@ -1494,6 +1605,7 @@ pub fn start_engine_sync(app: AppHandle, profile_id: String) -> Result<(), Strin
         });
 
     let engine = app.state::<Engine>();
+    sync_passthrough_from_disk(&app, &engine);
     engine.start(&profile_id, bl, steps, &config, dll_dir, log_sink)?;
     invalidate_bg_status_cache();
     app.emit("status_changed", true).ok();

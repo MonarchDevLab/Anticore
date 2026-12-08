@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.4.1] - 2026-12-08
+
+### Added
+- **In-Memory DNS Cache & Raced DoH Resolver (`proxy.rs`, `lib.rs`):** Added a 120-second TTL wire-level DNS cache with transaction ID rewriting and a 1500 ms raced RFC 8484 DoH (`1.1.1.1` / `8.8.8.8`) + TCP/53 fallback resolver.
+- **Official/Banking Safelist & Automatic TLS Passthrough (`proxy.rs`, `commands.rs`):** Added built-in exemptions for `.gov.tr`/`.edu.tr`/Turkish banking and payment domains, coalescing for fragmented Post-Quantum ClientHello records, and automatic runtime passthrough exemption when a split TLS handshake is rejected with zero ServerHello bytes.
+- **Tunnel Failure Ring Buffer & Diagnostics Card (`proxy.rs`, `commands.rs`, `TestCenter.tsx`):** Recorded up to 50 recent DNS, TCP connect, and TLS handshake failures per domain (`hit_count`, `stage`, `reason`) and exposed a one-tap "Exempt" panel in Test Center.
+
+### Fixed
+- **Android TUN & HevTunnel MTU Mismatch (`AnticoreVpnService.kt`):** Moved `mtu: 1500` into the `tunnel:` block of `hevtunnel.yaml` and removed the ignored `socks5.mtu: 8500` setting so large TLS certificate chains are not dropped at `tun_fd`.
+- **Android Physical IPv6 Gating & `AAAA`/`HTTPS(65)` Filtering (`AnticoreVpnService.kt`, `android_bridge.rs`, `proxy.rs`):** Configured IPv6 tunnel routes only when a physical non-VPN network carries global unicast IPv6 and a default route, and answered `HTTPS`/`SVCB` (Type 65/64) and disabled-IPv6 `AAAA` (Type 28) queries with empty `NOERROR`.
+- **Android Live `Blacklist` & `EngineConfig` Wiring (`service.rs`, `commands.rs`):** Connected `Blacklist`, `all_sites`, `quic_engelle`, and `passthrough.txt` into the Android SOCKS5 proxy runtime with live toggle updates while running.
+
 ## [0.4.0] - 2026-10-23
 
 ### Added

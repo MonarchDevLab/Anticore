@@ -162,6 +162,18 @@ pub extern "system" fn Java_com_anticore_desktop_AnticoreBridge_onVpnPermissionD
     VPN_ACTIVE.store(false, Ordering::SeqCst);
 }
 
+/// JNI Callback: Fiziksel ağda küresel IPv6 kullanılabilirliğini Rust proxy çekirdeğine bildirir.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_anticore_desktop_AnticoreBridge_onIpv6StatusChanged(
+    mut env: jni::JNIEnv,
+    class: jni::objects::JClass,
+    enabled: jni::sys::jboolean,
+) {
+    cache_jvm_and_class(&mut env, &class);
+    anticore_core::proxy::set_ipv6_enabled(enabled != 0);
+}
+
 /// Android VpnService'i başlatmak için MainActivity üzerinden izin ve servis çağrısı yapar.
 #[cfg(target_os = "android")]
 pub fn start_vpn_service() -> Result<(), String> {

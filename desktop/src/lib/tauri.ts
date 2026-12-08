@@ -169,6 +169,15 @@ export interface UpdateInfoDto {
   published_at: string;
 }
 
+export interface FailedConnectionEntry {
+  domain: string;
+  stage: string;
+  reason: string;
+  timestamp_epoch_secs: number;
+  auto_exempted: boolean;
+  hit_count: number;
+}
+
 export const api = {
   getStatus: () => invoke<Status>("get_status"),
   getSetupStatus: () => invoke<SetupStatus>("get_setup_status"),
@@ -250,6 +259,11 @@ export const api = {
     invoke<string>("send_telemetry_beacon", { payload, endpoint }),
   drainCapturedDomains: () =>
     invoke<Array<{ domain: string; hit_count: number; tx_bytes: number; rx_bytes: number; process_name?: string }>>("drain_captured_domains"),
+  getFailedConnections: () => invoke<FailedConnectionEntry[]>("get_failed_connections"),
+  clearFailedConnections: () => invoke<void>("clear_failed_connections"),
+  getPassthroughDomains: () => invoke<string[]>("get_passthrough_domains"),
+  addPassthroughDomain: (domain: string) => invoke<void>("add_passthrough_domain", { domain }),
+  removePassthroughDomain: (domain: string) => invoke<void>("remove_passthrough_domain", { domain }),
   getTrayMinimize: () => invoke<boolean>("get_tray_minimize"),
   setTrayMinimize: (enabled: boolean) => invoke<void>("set_tray_minimize", { enabled }),
   getShowTrayIcon: () => invoke<boolean>("get_show_tray_icon"),

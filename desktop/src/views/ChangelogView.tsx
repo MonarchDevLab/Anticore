@@ -32,11 +32,42 @@ interface ReleaseEntry {
 
 const RELEASES: ReleaseEntry[] = [
   {
+    version: "v0.4.1",
+    titleTr: "Android VPN Ağ Çekirdeği Onarımı, DoH DNS ve Otomatik TLS Muafiyeti",
+    titleEn: "Android VPN Core Fix, DoH DNS & Automatic TLS Passthrough",
+    date: "8 Aralık 2026",
+    isLatest: true,
+    highlightTr: "Android APK'da büyük paket düşürmesi (MTU=1500), sahte IPv6 kara deliği, DNS/ECH/QUIC tıkanması ve katı TLS sunucularındaki bağlantı kopmaları giderildi; Test Merkezi'ne Son Hata Alan Siteler kartı eklendi.",
+    highlightEn: "Fixed large-packet drops (MTU=1500), bogus IPv6 blackholes, DNS/ECH/QUIC stalls, and strict TLS disconnects on Android APK; added the Recent Failed Sites card in Test Center.",
+    changes: [
+      {
+        type: "fix",
+        textTr: "TUN ve hevtunnel MTU Eşitlemesi: hevtunnel.yaml içinde geçersiz socks5.mtu kaldırıldı ve tunnel.mtu=1500 ile Android VpnService MTU değeri eşitlendi.",
+        textEn: "TUN & hevtunnel MTU Alignment: Removed invalid socks5.mtu and set tunnel.mtu=1500 in hevtunnel.yaml to match Android VpnService.",
+      },
+      {
+        type: "fix",
+        textTr: "Gerçek IPv6 Algılaması: Fiziksel ağda küresel IPv6 çıkışı yoksa IPv4-only tünel açılır ve AAAA sorguları anında boş NOERROR yanıtıyla kapatılır.",
+        textEn: "Physical IPv6 Gating: Opens an IPv4-only tunnel when no global IPv6 route exists and answers AAAA queries with empty NOERROR.",
+      },
+      {
+        type: "perf",
+        textTr: "DoH + Bellek İçi DNS Önbelleği ve HTTPS(65) Filtresi: 120 sn TTL DNS önbelleği, 1500 ms DoH/TCP-53 yarışı ve ECH/QUIC zorlaması yapan HTTPS/SVCB yanıtlarının filtrelenmesi sağlandı.",
+        textEn: "DoH + In-Memory DNS Cache & HTTPS(65) Filter: Added a 120s TTL DNS cache, 1500ms raced DoH/TCP-53 resolution, and empty NOERROR filtering for HTTPS/SVCB queries.",
+      },
+      {
+        type: "feature",
+        textTr: "Canlı Blacklist, Resmi/Banka Muafiyeti, Otomatik Düz-Geçiş ve Hata Halkası: Parçalı Post-Quantum ClientHello birleştirmesi, el sıkışmada düşen sitelerin otomatik düz geçişe alınması ve Test Merkezi'nde Son Hata Alan Siteler listesi eklendi.",
+        textEn: "Live Blacklist, Official/Banking Safelist, Auto-Passthrough & Failure Ring: Added fragmented Post-Quantum ClientHello coalescing, automatic passthrough on rejected TLS handshakes, and a Failed Sites panel in Test Center.",
+      },
+    ],
+  },
+  {
     version: "v0.4.0",
     titleTr: "Tüm Sitelere Uygula, Güvenli Güncelleme Doğrulaması ve DNS Sağlık Denetimi",
     titleEn: "Apply to All Sites, Verified Updates & DNS Health Check",
     date: "23 Ekim 2026",
-    isLatest: true,
+    isLatest: false,
     highlightTr: "Hedef listesinde olmayan engelli siteler (özellikle yetişkin siteleri ve aynaları) artık sıfır hız kaybıyla açılır; güncellemeler imza ile doğrulanır; Ağ Paylaşımı ekranı kaldırıldı.",
     highlightEn: "Blocked sites missing from the target list (adult sites and mirrors in particular) now open with zero speed loss; updates are signature-verified; the Network Sharing screen was removed.",
     changes: [

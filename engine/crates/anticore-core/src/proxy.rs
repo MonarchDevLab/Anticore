@@ -6,9 +6,9 @@
 
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
@@ -16,8 +16,43 @@ use tokio::sync::watch;
 /// Varsayılan LAN Proxy dinleme portu.
 pub const DEFAULT_PROXY_PORT: u16 = 10808;
 
+const MAX_FAILURE_ENTRIES: usize = 50;
+const DNS_CACHE_TTL_SECS: u64 = 120;
+const DNS_CACHE_MAX_ENTRIES: usize = 512;
+
+#[cfg(target_os = "android")]
+static IPV6_ENABLED: AtomicBool = AtomicBool::new(false);
+#[cfg(not(target_os = "android"))]
+static IPV6_ENABLED: AtomicBool = AtomicBool::new(true);
+
+pub fn set_ipv6_enabled(on: bool) {
+    IPV6_ENABLED.store(on, Ordering::SeqCst);
+}
+
+pub fn is_ipv6_enabled() -> bool {
+    IPV6_ENABLED.load(Ordering::SeqCst)
+}
+
 type SocketProtectorFn = Box<dyn Fn(i32) -> bool + Send + Sync>;
 static SOCKET_PROTECTOR: std::sync::OnceLock<SocketProtectorFn> = std::sync::OnceLock::new();
+
+type DohResolverFn = Box<dyn Fn(&[u8]) -> Option<Vec<u8>> + Send + Sync>;
+static DOH_RESOLVER: std::sync::OnceLock<DohResolverFn> = std::sync::OnceLock::new();
+
+static DNS_WIRE_CACHE: std::sync::OnceLock<Mutex<HashMap<(String, u16), (Vec<u8>, Instant)>>> =
+    std::sync::OnceLock::new();
+
+fn dns_wire_cache() -> &'static Mutex<HashMap<(String, u16), (Vec<u8>, Instant)>> {
+    DNS_WIRE_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// DNS-over-HTTPS (RFC 8484) çözümleyici kancasını kaydeder.
+pub fn set_doh_resolver<F>(f: F)
+where
+    F: Fn(&[u8]) -> Option<Vec<u8>> + Send + Sync + 'static,
+{
+    let _ = DOH_RESOLVER.set(Box::new(f));
+}
 
 /// Android VpnService soket koruma kancasını kaydeder.
 pub fn set_socket_protector<F>(f: F)
@@ -56,6 +91,16 @@ struct ClientTracker {
     last_target: Option<String>,
 }
 
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct FailedConnectionEntry {
+    pub domain: String,
+    pub stage: String,
+    pub reason: String,
+    pub timestamp_epoch_secs: u64,
+    pub auto_exempted: bool,
+    pub hit_count: u32,
+}
+
 /// Canlı proxy sunucu istatistikleri.
 #[derive(Debug, Default)]
 pub struct ProxyStats {
@@ -63,9 +108,80 @@ pub struct ProxyStats {
     pub total_connections: AtomicU64,
     pub bytes_transferred: AtomicU64,
     clients: Mutex<HashMap<IpAddr, ClientTracker>>,
+    failures: Mutex<std::collections::VecDeque<FailedConnectionEntry>>,
+    ip_to_domain: Mutex<HashMap<IpAddr, String>>,
 }
 
 impl ProxyStats {
+    pub fn record_failure(&self, domain: &str, stage: &str, reason: &str, auto_exempted: bool) {
+        let clean = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+        if clean.is_empty() {
+            return;
+        }
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+
+        if let Ok(mut lock) = self.failures.lock() {
+            if let Some(pos) = lock.iter().position(|e| e.domain == clean && e.stage == stage) {
+                let mut entry = lock.remove(pos).unwrap();
+                entry.hit_count = entry.hit_count.saturating_add(1);
+                entry.reason = reason.to_string();
+                entry.timestamp_epoch_secs = now;
+                entry.auto_exempted |= auto_exempted;
+                lock.push_front(entry);
+            } else {
+                lock.push_front(FailedConnectionEntry {
+                    domain: clean,
+                    stage: stage.to_string(),
+                    reason: reason.to_string(),
+                    timestamp_epoch_secs: now,
+                    auto_exempted,
+                    hit_count: 1,
+                });
+                while lock.len() > MAX_FAILURE_ENTRIES {
+                    lock.pop_back();
+                }
+            }
+        }
+    }
+
+    pub fn failed_connections(&self) -> Vec<FailedConnectionEntry> {
+        if let Ok(lock) = self.failures.lock() {
+            lock.iter().cloned().collect()
+        } else {
+            Vec::new()
+        }
+    }
+
+    pub fn clear_failed_connections(&self) {
+        if let Ok(mut lock) = self.failures.lock() {
+            lock.clear();
+        }
+    }
+
+    pub fn record_ip_domain(&self, ip: IpAddr, domain: &str) {
+        let clean = domain.trim().to_ascii_lowercase();
+        if clean.is_empty() {
+            return;
+        }
+        if let Ok(mut lock) = self.ip_to_domain.lock() {
+            if lock.len() >= 2048 {
+                lock.clear();
+            }
+            lock.insert(ip, clean);
+        }
+    }
+
+    pub fn lookup_domain_by_ip(&self, ip: IpAddr) -> Option<String> {
+        self.ip_to_domain.lock().ok().and_then(|l| l.get(&ip).cloned())
+    }
+
+    pub fn lookup_domain_by_ip_str(&self, host: &str) -> Option<String> {
+        host.parse::<IpAddr>().ok().and_then(|ip| self.lookup_domain_by_ip(ip))
+    }
+
     pub fn snapshot(&self) -> ProxyStatsSnapshot {
         let clients = if let Ok(lock) = self.clients.lock() {
             let mut list: Vec<ClientStatsSnapshot> = lock
@@ -155,6 +271,10 @@ pub struct ProxyConfig {
     pub bind_addr: SocketAddr,
     pub lan_ip: String,
     pub steps: Vec<crate::strategy::Step>,
+    pub blacklist: Option<Arc<std::sync::RwLock<crate::config::Blacklist>>>,
+    pub all_sites: Arc<std::sync::atomic::AtomicBool>,
+    pub block_quic: Arc<std::sync::atomic::AtomicBool>,
+    pub passthrough_domains: Arc<std::sync::RwLock<std::collections::HashSet<String>>>,
 }
 
 impl Default for ProxyConfig {
@@ -163,6 +283,10 @@ impl Default for ProxyConfig {
             bind_addr: SocketAddr::from(([0, 0, 0, 0], DEFAULT_PROXY_PORT)),
             lan_ip: "127.0.0.1".into(),
             steps: Vec::new(),
+            blacklist: None,
+            all_sites: Arc::new(std::sync::atomic::AtomicBool::new(true)),
+            block_quic: Arc::new(std::sync::atomic::AtomicBool::new(true)),
+            passthrough_domains: Arc::new(std::sync::RwLock::new(std::collections::HashSet::new())),
         }
     }
 }
@@ -174,6 +298,15 @@ pub struct LanProxy {
     shutdown_tx: Option<watch::Sender<bool>>,
     accept_task: Option<tokio::task::JoinHandle<()>>,
     bound_port: Option<u16>,
+}
+
+#[derive(Clone)]
+struct ProxyRuntime {
+    steps: Arc<Vec<crate::strategy::Step>>,
+    blacklist: Option<Arc<std::sync::RwLock<crate::config::Blacklist>>>,
+    all_sites: Arc<AtomicBool>,
+    block_quic: Arc<AtomicBool>,
+    passthrough_domains: Arc<std::sync::RwLock<std::collections::HashSet<String>>>,
 }
 
 impl LanProxy {
@@ -229,7 +362,13 @@ impl LanProxy {
         let stats = self.stats.clone();
         let lan_ip = self.config.lan_ip.clone();
         let port = actual_port;
-        let steps = Arc::new(self.config.steps.clone());
+        let runtime = ProxyRuntime {
+            steps: Arc::new(self.config.steps.clone()),
+            blacklist: self.config.blacklist.clone(),
+            all_sites: self.config.all_sites.clone(),
+            block_quic: self.config.block_quic.clone(),
+            passthrough_domains: self.config.passthrough_domains.clone(),
+        };
 
         let handle = tokio::spawn(async move {
             let mut rx = shutdown_rx;
@@ -240,9 +379,9 @@ impl LanProxy {
                             Ok((stream, client_addr)) => {
                                 let stats = stats.clone();
                                 let lan_ip = lan_ip.clone();
-                                let steps = steps.clone();
+                                let runtime = runtime.clone();
                                 tokio::spawn(async move {
-                                    handle_client(stream, client_addr, stats, lan_ip, port, steps).await;
+                                    handle_client(stream, client_addr, stats, lan_ip, port, runtime).await;
                                 });
                             }
                             Err(_) => break,
@@ -336,14 +475,14 @@ async fn handle_client(
     stats: Arc<ProxyStats>,
     lan_ip: String,
     proxy_port: u16,
-    steps: Arc<Vec<crate::strategy::Step>>,
+    runtime: ProxyRuntime,
 ) {
     let client_ip = client_addr.ip();
     stats.active_connections.fetch_add(1, Ordering::Relaxed);
     stats.total_connections.fetch_add(1, Ordering::Relaxed);
     stats.on_client_connect(client_ip);
 
-    let res = handle_client_inner(&mut stream, &stats, &lan_ip, proxy_port, client_ip, steps).await;
+    let res = handle_client_inner(&mut stream, &stats, &lan_ip, proxy_port, client_ip, runtime).await;
     let _ = res;
 
     stats.on_client_disconnect(client_ip);
@@ -356,7 +495,7 @@ async fn handle_client_inner(
     lan_ip: &str,
     proxy_port: u16,
     client_ip: IpAddr,
-    steps: Arc<Vec<crate::strategy::Step>>,
+    runtime: ProxyRuntime,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let mut peek_buf = [0u8; 8];
     let n = stream.peek(&mut peek_buf).await?;
@@ -366,10 +505,10 @@ async fn handle_client_inner(
 
     if peek_buf[0] == 0x05 {
         // SOCKS5 Protokolü
-        handle_socks5(stream, stats, client_ip, steps).await
+        handle_socks5(stream, stats, client_ip, runtime).await
     } else {
         // HTTP / HTTP CONNECT / PAC / Status / Plain HTTP isteği
-        handle_http(stream, stats, lan_ip, proxy_port, client_ip, steps).await
+        handle_http(stream, stats, lan_ip, proxy_port, client_ip, runtime).await
     }
 }
 
@@ -392,34 +531,42 @@ async fn connect_to_addr(addr: SocketAddr) -> Result<TcpStream, std::io::Error> 
 
 /// Hedefe bağlanırken yerel sistem DNS zehirlemesine (0.0.0.0 vb.) karşı güvenli genel DNS yedekli bağlantı kurucu.
 async fn connect_target(host: &str, port: u16) -> Result<TcpStream, Box<dyn std::error::Error + Send + Sync>> {
+    let ipv6_ok = is_ipv6_enabled();
+
     // 1. IP ise doğrudan bağlan
     if let Ok(ip) = host.parse::<IpAddr>() {
+        if ip.is_ipv6() && !ipv6_ok {
+            return Err("IPv6 fiziksel agda etkin degil".into());
+        }
         return Ok(connect_to_addr(SocketAddr::new(ip, port)).await?);
     }
 
-    // 2. Sistem DNS çözümlemesini dene
-    if let Ok(mut addrs) = tokio::net::lookup_host((host, port)).await {
-        if let Some(addr) = addrs.next() {
+    // 2. Sistem DNS çözümlemesini dene (IPv4 öncelikli ve zehirlenmiş IP elemeli)
+    if let Ok(addrs) = tokio::net::lookup_host((host, port)).await {
+        let mut v4_candidates = Vec::new();
+        let mut v6_candidates = Vec::new();
+        for addr in addrs {
             let ip = addr.ip();
-            if !ip.is_unspecified() && !ip.is_loopback() {
-                if let Ok(stream) = connect_to_addr(addr).await {
-                    return Ok(stream);
-                }
+            if crate::tester::is_bogon_or_poisoned(&ip) {
+                continue;
+            }
+            if ip.is_ipv4() {
+                v4_candidates.push(addr);
+            } else if ipv6_ok {
+                v6_candidates.push(addr);
+            }
+        }
+        for addr in v4_candidates.into_iter().chain(v6_candidates.into_iter()) {
+            if let Ok(stream) = connect_to_addr(addr).await {
+                return Ok(stream);
             }
         }
     }
 
-    // 3. Sistem DNS başarısız veya 0.0.0.0 zehirlenmesi varsa: Güvenli genel DNS (1.1.1.1 / 8.8.8.8) sorgula
+    // 3. Sistem DNS başarısız veya zehirlenmesi varsa: Güvenli genel DNS (1.1.1.1 / 8.8.8.8) sorgula
     if let Some(resolved_ip) = resolve_via_public_dns(host).await {
         if let Ok(stream) = connect_to_addr(SocketAddr::new(resolved_ip, port)).await {
             return Ok(stream);
-        }
-    }
-
-    // 4. Son deneme
-    if let Ok(mut addrs) = tokio::net::lookup_host(format!("{host}:{port}")).await {
-        if let Some(addr) = addrs.next() {
-            return Ok(connect_to_addr(addr).await?);
         }
     }
 
@@ -553,6 +700,421 @@ fn parse_dns_a_response(buf: &[u8]) -> Result<IpAddr, Box<dyn std::error::Error 
     Err("Geçerli ve zehirlenmemiş IPv4 adresi bulunamadı".into())
 }
 
+fn domain_matches_root(host: &str, root: &str) -> bool {
+    let h = host.trim().trim_end_matches('.').to_ascii_lowercase();
+    let r = root.trim().trim_end_matches('.').to_ascii_lowercase();
+    if h.is_empty() || r.is_empty() {
+        return false;
+    }
+    h == r || h.ends_with(&format!(".{r}"))
+}
+
+/// Hedef alan adının yerleşik kamu/banka muafiyet listesinde olup olmadığını kontrol eder.
+pub fn is_builtin_safe_passthrough(host: &str) -> bool {
+    let h = host.trim().trim_end_matches('.').to_ascii_lowercase();
+    if h.is_empty() {
+        return false;
+    }
+    const SAFE_TLDS: &[&str] = &[".gov.tr", ".bel.tr", ".edu.tr", ".k12.tr", ".pol.tr", ".tsk.tr"];
+    if SAFE_TLDS.iter().any(|tld| h.ends_with(tld)) {
+        return true;
+    }
+    const SAFE_ROOTS: &[&str] = &[
+        "turkiye.gov.tr",
+        "edevlet.gov.tr",
+        "enabiz.gov.tr",
+        "gib.gov.tr",
+        "uyap.gov.tr",
+        "garantibbva.com.tr",
+        "isbank.com.tr",
+        "ziraatbank.com.tr",
+        "akbank.com",
+        "yapikredi.com.tr",
+        "vakifbank.com.tr",
+        "qnbfinansbank.com",
+        "denizbank.com",
+        "halkbank.com.tr",
+        "kuveytturk.com.tr",
+        "teb.com.tr",
+        "ing.com.tr",
+        "albaraka.com.tr",
+        "turkiyefinans.com.tr",
+        "ziraatkatilim.com.tr",
+        "vakifkatilim.com.tr",
+        "odeabank.com.tr",
+        "fibabanka.com.tr",
+        "enpara.com",
+        "papara.com",
+        "iyzico.com",
+        "paytr.com",
+        "param.com.tr",
+        "bkmexpress.com.tr",
+        "troyodeme.com",
+    ];
+    SAFE_ROOTS.iter().any(|root| domain_matches_root(&h, root))
+}
+
+/// Hedefe DPI bölmesi uygulanıp uygulanmayacağına karar verir.
+pub fn should_apply_dpi_bypass(
+    host: &str,
+    blacklist: Option<&Arc<std::sync::RwLock<crate::config::Blacklist>>>,
+    all_sites: bool,
+    passthrough_domains: &Arc<std::sync::RwLock<std::collections::HashSet<String>>>,
+) -> bool {
+    let h = host.trim().trim_end_matches('.').to_ascii_lowercase();
+    if h.is_empty() {
+        return false;
+    }
+    if is_builtin_safe_passthrough(&h) {
+        return false;
+    }
+    if let Ok(exemptions) = passthrough_domains.read() {
+        if exemptions.iter().any(|p| domain_matches_root(&h, p)) {
+            return false;
+        }
+    }
+    if all_sites {
+        return true;
+    }
+    if let Some(bl_lock) = blacklist {
+        if let Ok(bl) = bl_lock.read() {
+            return bl.target_all() || bl.matches(h.as_bytes());
+        }
+    }
+    false
+}
+
+fn parse_dns_question(query: &[u8]) -> Option<(String, u16, usize)> {
+    if query.len() < 17 {
+        return None;
+    }
+    let qdcount = u16::from_be_bytes([query[4], query[5]]);
+    if qdcount == 0 {
+        return None;
+    }
+    let mut idx = 12usize;
+    let mut labels = Vec::new();
+    while idx < query.len() {
+        let len = query[idx];
+        if len == 0 {
+            idx += 1;
+            break;
+        }
+        if (len & 0xc0) != 0 {
+            return None;
+        }
+        let l = len as usize;
+        idx += 1;
+        if idx + l > query.len() {
+            return None;
+        }
+        labels.push(String::from_utf8_lossy(&query[idx..idx + l]).to_ascii_lowercase());
+        idx += l;
+    }
+    if idx + 4 > query.len() || labels.is_empty() {
+        return None;
+    }
+    let qtype = u16::from_be_bytes([query[idx], query[idx + 1]]);
+    Some((labels.join("."), qtype, idx + 4))
+}
+
+fn build_empty_noerror_dns_response(query: &[u8]) -> Option<Vec<u8>> {
+    let (_, _, qend) = parse_dns_question(query)?;
+    let mut out = Vec::with_capacity(qend);
+    out.extend_from_slice(&[
+        query[0], query[1], // Transaction ID
+        0x81, 0x80,         // Standard response, RD + RA, RCODE=0 (NOERROR)
+        0x00, 0x01,         // QDCOUNT = 1
+        0x00, 0x00,         // ANCOUNT = 0
+        0x00, 0x00,         // NSCOUNT = 0
+        0x00, 0x00,         // ARCOUNT = 0
+    ]);
+    out.extend_from_slice(&query[12..qend]);
+    Some(out)
+}
+
+fn extract_ips_from_dns_response(buf: &[u8]) -> Vec<IpAddr> {
+    let mut ips = Vec::new();
+    let n = buf.len();
+    if n < 12 {
+        return ips;
+    }
+    let ancount = u16::from_be_bytes([buf[6], buf[7]]);
+    if ancount == 0 {
+        return ips;
+    }
+    let mut idx = 12;
+    while idx < n && buf[idx] != 0 {
+        if (buf[idx] & 0xc0) == 0xc0 {
+            idx += 2;
+            break;
+        }
+        idx += 1 + buf[idx] as usize;
+    }
+    if idx < n && buf[idx] == 0 {
+        idx += 1;
+    }
+    idx += 4;
+
+    for _ in 0..ancount {
+        if idx + 10 > n {
+            break;
+        }
+        if (buf[idx] & 0xc0) == 0xc0 {
+            idx += 2;
+        } else {
+            while idx < n && buf[idx] != 0 {
+                idx += 1 + buf[idx] as usize;
+            }
+            if idx < n && buf[idx] == 0 {
+                idx += 1;
+            }
+        }
+        if idx + 10 > n {
+            break;
+        }
+        let rtype = u16::from_be_bytes([buf[idx], buf[idx + 1]]);
+        let rdlength = u16::from_be_bytes([buf[idx + 8], buf[idx + 9]]) as usize;
+        idx += 10;
+        if rtype == 1 && rdlength == 4 && idx + 4 <= n {
+            let ip = std::net::Ipv4Addr::new(buf[idx], buf[idx + 1], buf[idx + 2], buf[idx + 3]);
+            let addr = IpAddr::V4(ip);
+            if !crate::tester::is_bogon_or_poisoned(&addr) {
+                ips.push(addr);
+            }
+        } else if rtype == 28 && rdlength == 16 && idx + 16 <= n {
+            let mut bytes = [0u8; 16];
+            bytes.copy_from_slice(&buf[idx..idx + 16]);
+            let ip = std::net::Ipv6Addr::from(bytes);
+            let addr = IpAddr::V6(ip);
+            if !crate::tester::is_bogon_or_poisoned(&addr) {
+                ips.push(addr);
+            }
+        }
+        idx += rdlength;
+    }
+    ips
+}
+
+fn has_poisoned_a_record(buf: &[u8]) -> bool {
+    let n = buf.len();
+    if n < 12 {
+        return false;
+    }
+    let ancount = u16::from_be_bytes([buf[6], buf[7]]);
+    if ancount == 0 {
+        return false;
+    }
+    let mut idx = 12;
+    while idx < n && buf[idx] != 0 {
+        if (buf[idx] & 0xc0) == 0xc0 {
+            idx += 2;
+            break;
+        }
+        idx += 1 + buf[idx] as usize;
+    }
+    if idx < n && buf[idx] == 0 {
+        idx += 1;
+    }
+    idx += 4;
+
+    for _ in 0..ancount {
+        if idx + 10 > n {
+            break;
+        }
+        if (buf[idx] & 0xc0) == 0xc0 {
+            idx += 2;
+        } else {
+            while idx < n && buf[idx] != 0 {
+                idx += 1 + buf[idx] as usize;
+            }
+            if idx < n && buf[idx] == 0 {
+                idx += 1;
+            }
+        }
+        if idx + 10 > n {
+            break;
+        }
+        let rtype = u16::from_be_bytes([buf[idx], buf[idx + 1]]);
+        let rdlength = u16::from_be_bytes([buf[idx + 8], buf[idx + 9]]) as usize;
+        idx += 10;
+        if rtype == 1 && rdlength == 4 && idx + 4 <= n {
+            let ip = std::net::Ipv4Addr::new(buf[idx], buf[idx + 1], buf[idx + 2], buf[idx + 3]);
+            if crate::tester::is_bogon_or_poisoned(&IpAddr::V4(ip)) {
+                return true;
+            }
+        }
+        idx += rdlength;
+    }
+    false
+}
+
+/// Test veya dış çözümleyiciler için DNS wire yanıtını önbelleğe yazar.
+pub fn cache_dns_wire_response(qname: &str, qtype: u16, resp: &[u8]) {
+    let clean = qname.trim().trim_end_matches('.').to_ascii_lowercase();
+    if clean.is_empty() || resp.len() < 12 {
+        return;
+    }
+    if let Ok(mut cache) = dns_wire_cache().lock() {
+        if cache.len() >= DNS_CACHE_MAX_ENTRIES {
+            let ttl = std::time::Duration::from_secs(DNS_CACHE_TTL_SECS);
+            cache.retain(|_, (_, ts)| ts.elapsed() < ttl);
+            if cache.len() >= DNS_CACHE_MAX_ENTRIES {
+                cache.clear();
+            }
+        }
+        cache.insert((clean, qtype), (resp.to_vec(), Instant::now()));
+    }
+}
+
+fn lookup_dns_wire_cache(qname: &str, qtype: u16, txid: [u8; 2]) -> Option<Vec<u8>> {
+    let clean = qname.trim().trim_end_matches('.').to_ascii_lowercase();
+    let ttl = std::time::Duration::from_secs(DNS_CACHE_TTL_SECS);
+    if let Ok(mut cache) = dns_wire_cache().lock() {
+        if let Some((resp, ts)) = cache.get(&(clean.clone(), qtype)) {
+            if ts.elapsed() < ttl && resp.len() >= 12 {
+                let mut cloned = resp.clone();
+                cloned[0] = txid[0];
+                cloned[1] = txid[1];
+                return Some(cloned);
+            }
+            cache.remove(&(clean, qtype));
+        }
+    }
+    None
+}
+
+async fn resolve_upstream_dns_wire(query: &[u8]) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> {
+    let total_timeout = tokio::time::Duration::from_millis(1500);
+    let q_doh = query.to_vec();
+    let q_tcp = query.to_vec();
+
+    let doh_task = async move {
+        if let Some(doh) = DOH_RESOLVER.get() {
+            let res = tokio::task::spawn_blocking(move || doh(&q_doh)).await.ok().flatten();
+            if let Some(resp) = res {
+                if resp.len() >= 12 && !has_poisoned_a_record(&resp) {
+                    return Some(resp);
+                }
+            }
+        }
+        None
+    };
+
+    let tcp_task = async move {
+        let s1 = SocketAddr::new(IpAddr::V4(std::net::Ipv4Addr::new(1, 1, 1, 1)), 53);
+        let s2 = SocketAddr::new(IpAddr::V4(std::net::Ipv4Addr::new(8, 8, 8, 8)), 53);
+        let f1 = tokio::time::timeout(tokio::time::Duration::from_millis(1200), query_dns_tcp_raw(&q_tcp, s1));
+        let f2 = tokio::time::timeout(tokio::time::Duration::from_millis(1200), query_dns_tcp_raw(&q_tcp, s2));
+        tokio::pin!(f1);
+        tokio::pin!(f2);
+        tokio::select! {
+            r1 = &mut f1 => {
+                if let Ok(Ok(resp)) = r1 {
+                    if resp.len() >= 12 && !has_poisoned_a_record(&resp) {
+                        return Some(resp);
+                    }
+                }
+                if let Ok(Ok(resp)) = f2.await {
+                    if resp.len() >= 12 && !has_poisoned_a_record(&resp) {
+                        return Some(resp);
+                    }
+                }
+                None
+            }
+            r2 = &mut f2 => {
+                if let Ok(Ok(resp)) = r2 {
+                    if resp.len() >= 12 && !has_poisoned_a_record(&resp) {
+                        return Some(resp);
+                    }
+                }
+                if let Ok(Ok(resp)) = f1.await {
+                    if resp.len() >= 12 && !has_poisoned_a_record(&resp) {
+                        return Some(resp);
+                    }
+                }
+                None
+            }
+        }
+    };
+
+    let winner = tokio::time::timeout(total_timeout, async move {
+        tokio::pin!(doh_task);
+        tokio::pin!(tcp_task);
+        tokio::select! {
+            d = &mut doh_task => {
+                if let Some(resp) = d {
+                    return Some(resp);
+                }
+                tcp_task.await
+            }
+            t = &mut tcp_task => {
+                if let Some(resp) = t {
+                    return Some(resp);
+                }
+                doh_task.await
+            }
+        }
+    })
+    .await
+    .ok()
+    .flatten();
+
+    winner.ok_or_else(|| "Tum guvenli DNS cozumleyicileri basarisiz oldu".into())
+}
+
+/// DNS wire sorgusunu (Type 28/65 filtresi + LRU önbellek + DoH/TCP-53) çözümler.
+pub async fn resolve_dns_wire_query(
+    query: &[u8],
+    ipv6_enabled: bool,
+    stats: Option<&ProxyStats>,
+) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> {
+    let Some((qname, qtype, _)) = parse_dns_question(query) else {
+        return resolve_raw_dns_query_tcp(query).await;
+    };
+
+    // HTTPS (65) / SVCB (64) kayıtları ECH + HTTP/3 QUIC zorlaması ürettiğinden boş NOERROR ile ECH/QUIC kapatılır.
+    if qtype == 65 || qtype == 64 {
+        if let Some(resp) = build_empty_noerror_dns_response(query) {
+            return Ok(resp);
+        }
+    }
+
+    // Fiziksel ağda küresel IPv6 yoksa AAAA (28) sorgularını anında boş NOERROR ile kapat.
+    if !ipv6_enabled && qtype == 28 {
+        if let Some(resp) = build_empty_noerror_dns_response(query) {
+            return Ok(resp);
+        }
+    }
+
+    if let Some(cached) = lookup_dns_wire_cache(&qname, qtype, [query[0], query[1]]) {
+        if let Some(st) = stats {
+            for ip in extract_ips_from_dns_response(&cached) {
+                st.record_ip_domain(ip, &qname);
+            }
+        }
+        return Ok(cached);
+    }
+
+    match resolve_upstream_dns_wire(query).await {
+        Ok(resp) => {
+            cache_dns_wire_response(&qname, qtype, &resp);
+            if let Some(st) = stats {
+                for ip in extract_ips_from_dns_response(&resp) {
+                    st.record_ip_domain(ip, &qname);
+                }
+            }
+            Ok(resp)
+        }
+        Err(e) => {
+            if let Some(st) = stats {
+                st.record_failure(&qname, "DNS", &e.to_string(), false);
+            }
+            Err(e)
+        }
+    }
+}
+
 /// Cloudflare (1.1.1.1) veya Google (8.8.8.8) güvenli TCP DNS üzerinden A kaydı çözümleyici
 async fn resolve_via_public_dns(host: &str) -> Option<IpAddr> {
     if let Ok(query) = build_dns_a_query(host) {
@@ -609,7 +1171,7 @@ async fn handle_socks5(
     stream: &mut TcpStream,
     stats: &Arc<ProxyStats>,
     client_ip: IpAddr,
-    steps: Arc<Vec<crate::strategy::Step>>,
+    runtime: ProxyRuntime,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     // 1. Kimlik doğrulama yöntemi anlaşması
     let ver = stream.read_u8().await?;
@@ -655,7 +1217,7 @@ async fn handle_socks5(
             _ => return Err("Geçersiz SOCKS5 adres tipi".into()),
         }
 
-        return handle_socks5_udp(stream, stats, client_ip).await;
+        return handle_socks5_udp(stream, stats, client_ip, runtime.block_quic.clone()).await;
     }
 
     if cmd != 0x01 {
@@ -692,7 +1254,12 @@ async fn handle_socks5(
     // Hedef sunucuya güvenli DNS ve yerel sistem üzerinden bağlan
     let outbound = match connect_target(&target_host, target_port).await {
         Ok(s) => s,
-        Err(_) => {
+        Err(e) => {
+            if let Some(dom) = stats.lookup_domain_by_ip_str(&target_host) {
+                stats.record_failure(&dom, "CONNECT", &e.to_string(), false);
+            } else if target_host.parse::<IpAddr>().is_err() {
+                stats.record_failure(&target_host, "CONNECT", &e.to_string(), false);
+            }
             stream.write_all(&[0x05, 0x05, 0x00, 0x01, 0, 0, 0, 0, 0, 0]).await?;
             return Err("Hedefe bağlanılamadı".into());
         }
@@ -701,10 +1268,13 @@ async fn handle_socks5(
     // Bağlantı başarılı yanıtı ver (0x00)
     stream.write_all(&[0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]).await?;
 
-    stats.on_client_target(client_ip, &format!("{target_host}:{target_port}"));
+    let display_host = stats
+        .lookup_domain_by_ip_str(&target_host)
+        .unwrap_or_else(|| target_host.clone());
+    stats.on_client_target(client_ip, &format!("{display_host}:{target_port}"));
 
     // İki yönlü boru (bidirectional copy)
-    tunnel_bidirectional(stream, outbound, stats, client_ip, steps).await
+    tunnel_bidirectional(stream, outbound, stats, client_ip, runtime).await
 }
 
 /// RFC 1928 SOCKS5 UDP ASSOCIATE Rölesi (Android TUN DNS ve UDP trafiği için)
@@ -712,6 +1282,7 @@ async fn handle_socks5_udp(
     stream: &mut TcpStream,
     stats: &Arc<ProxyStats>,
     client_ip: IpAddr,
+    block_quic: Arc<AtomicBool>,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     // 1. İstemcinin (hevtunnel) UDP paketlerini göndereceği yerel dinleme soketi
     let local_udp = tokio::net::UdpSocket::bind("127.0.0.1:0").await?;
@@ -798,14 +1369,16 @@ async fn handle_socks5_udp(
 
             let payload = &buf[data_offset..n];
 
-            // DNS sorguları (Port 53) için ISP UDP 53 zehirleme/engellemesini tamamen aşan güvenli TCP yönlendirmesi
+            // DNS sorguları (Port 53): Type 28/65 filtresi + LRU önbellek + DoH/TCP-53
             if target_addr.port() == 53 {
                 let l2o_local = l2o_local.clone();
                 let l2o_outbound = l2o_outbound.clone();
                 let stats_l2o = stats_l2o.clone();
                 let payload_vec = payload.to_vec();
                 tokio::spawn(async move {
-                    if let Ok(resp_bytes) = resolve_raw_dns_query_tcp(&payload_vec).await {
+                    if let Ok(resp_bytes) =
+                        resolve_dns_wire_query(&payload_vec, is_ipv6_enabled(), Some(&stats_l2o)).await
+                    {
                         let mut out_pkt = Vec::with_capacity(32 + resp_bytes.len());
                         out_pkt.extend_from_slice(&[0x00, 0x00, 0x00]); // RSV (2) + FRAG (1)
                         match target_addr {
@@ -824,21 +1397,20 @@ async fn handle_socks5_udp(
                         let _ = l2o_local.send_to(&out_pkt, src).await;
                         stats_l2o.bytes_transferred.fetch_add((payload_vec.len() + resp_bytes.len()) as u64, Ordering::Relaxed);
                         stats_l2o.on_client_bytes(client_ip, (payload_vec.len() + resp_bytes.len()) as u64);
-                    } else {
-                        // TCP DNS başarısız olursa düz UDP ile dış hedefe gönder
+                    } else if target_addr.is_ipv4() {
+                        // Güvenli çözümleyiciler başarısız olursa ve hedef IPv4 ise düz UDP dene
                         let _ = l2o_outbound.send_to(&payload_vec, target_addr).await;
                     }
                 });
                 continue;
             }
 
-            // QUIC (UDP 443) engellemesi: Chrome/Edge ve mobil uygulamaları gecikmesiz
-            // olarak DPI bypass uygulanan TCP TLS 1.3 tüneline zorlar.
-            if target_addr.port() == 443 {
+            // QUIC (UDP 443) engellemesi: ayar açıksa tarayıcıyı TCP TLS 1.3 tüneline zorlar.
+            if target_addr.port() == 443 && block_quic.load(Ordering::Relaxed) {
                 continue;
             }
 
-            if l2o_outbound.send_to(payload, target_addr).await.is_ok() {
+            if target_addr.is_ipv4() && l2o_outbound.send_to(payload, target_addr).await.is_ok() {
                 stats_l2o.bytes_transferred.fetch_add(payload.len() as u64, Ordering::Relaxed);
                 stats_l2o.on_client_bytes(client_ip, payload.len() as u64);
             }
@@ -918,7 +1490,7 @@ async fn handle_http(
     lan_ip: &str,
     proxy_port: u16,
     client_ip: IpAddr,
-    steps: Arc<Vec<crate::strategy::Step>>,
+    runtime: ProxyRuntime,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let mut buf = vec![0u8; 8192];
     let n = stream.read(&mut buf).await?;
@@ -1010,7 +1582,9 @@ async fn handle_http(
         // Hedefe yerel makineden güvenli DNS yedekli bağlan
         let outbound = match connect_target(host, port).await {
             Ok(s) => s,
-            Err(_) => {
+            Err(e) => {
+                let label = stats.lookup_domain_by_ip_str(host).unwrap_or_else(|| host.to_string());
+                stats.record_failure(&label, "CONNECT", &e.to_string(), false);
                 stream.write_all(b"HTTP/1.1 502 Bad Gateway\r\n\r\n").await?;
                 return Err("Hedefe bağlanılamadı".into());
             }
@@ -1019,9 +1593,10 @@ async fn handle_http(
         // 200 Connection Established yanıtı ver
         stream.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n").await?;
 
-        stats.on_client_target(client_ip, &format!("{host}:{port}"));
+        let display_host = stats.lookup_domain_by_ip_str(host).unwrap_or_else(|| host.to_string());
+        stats.on_client_target(client_ip, &format!("{display_host}:{port}"));
 
-        tunnel_bidirectional(stream, outbound, stats, client_ip, steps).await
+        tunnel_bidirectional(stream, outbound, stats, client_ip, runtime).await
     } else if parts.len() >= 2 {
         // 4. Düz HTTP Proxy (GET http://example.com/path veya GET /path ile Host: example.com)
         // iOS ve Android captive portal / internet erişim kontrolü (generate_204, hotspot-detect) düz HTTP kullanır.
@@ -1071,13 +1646,20 @@ async fn handle_http(
         // Hedefe yerel makineden güvenli DNS yedekli bağlan
         let mut outbound = match connect_target(&target_host, target_port).await {
             Ok(s) => s,
-            Err(_) => {
+            Err(e) => {
+                let label = stats
+                    .lookup_domain_by_ip_str(&target_host)
+                    .unwrap_or_else(|| target_host.clone());
+                stats.record_failure(&label, "CONNECT", &e.to_string(), false);
                 stream.write_all(b"HTTP/1.1 502 Bad Gateway\r\n\r\n").await?;
                 return Err("Hedefe bağlanılamadı".into());
             }
         };
 
-        stats.on_client_target(client_ip, &format!("{target_host}:{target_port}"));
+        let display_host = stats
+            .lookup_domain_by_ip_str(&target_host)
+            .unwrap_or_else(|| target_host.clone());
+        stats.on_client_target(client_ip, &format!("{display_host}:{target_port}"));
 
         // İstek satırını origin-form (bağıl /path) formatına çevir ve kalan başlıklarla birlikte gönder
         let mut first_line_end = 0;
@@ -1095,7 +1677,7 @@ async fn handle_http(
             outbound.write_all(&buf[..n]).await?;
         }
 
-        tunnel_bidirectional(stream, outbound, stats, client_ip, steps).await
+        tunnel_bidirectional(stream, outbound, stats, client_ip, runtime).await
     } else {
         stream.write_all(b"HTTP/1.1 400 Bad Request\r\n\r\n").await?;
         Ok(())
@@ -1157,54 +1739,131 @@ async fn tunnel_bidirectional(
     mut outbound: TcpStream,
     stats: &Arc<ProxyStats>,
     client_ip: IpAddr,
-    steps: Arc<Vec<crate::strategy::Step>>,
+    runtime: ProxyRuntime,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let _ = outbound.set_nodelay(true);
     let (mut c_read, mut c_write) = client.split();
     let (mut o_read, mut o_write) = outbound.split();
 
+    let split_tls_domain: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let stats_c = stats.clone();
-    let steps_c = steps.clone();
-    let c_to_o = async {
+    let runtime_c = runtime.clone();
+    let split_dom_c = split_tls_domain.clone();
+    let c_to_o = async move {
         let mut buf = vec![0u8; 16384];
         let mut total = 0u64;
         let mut first_packet = true;
 
         loop {
-            let n = c_read.read(&mut buf).await?;
+            let mut n = c_read.read(&mut buf).await?;
             if n == 0 {
                 break;
             }
 
             if first_packet {
                 first_packet = false;
-                let payload = &buf[..n];
-
-                // 1) TLS ClientHello parçalama (DPI SNI sansürünü aşma)
-                if let Some(info) = crate::tls::parse_client_hello(payload) {
-                    let cuts = compute_tls_split_cuts(payload, &info, &steps_c);
-
-                    let mut prev = 0;
-                    for &cut in &cuts {
-                        if cut > prev && cut <= payload.len() {
-                            o_write.write_all(&payload[prev..cut]).await?;
-                            let _ = o_write.flush().await;
-                            tokio::time::sleep(tokio::time::Duration::from_millis(3)).await;
-                            prev = cut;
+                // Parçalı gelen büyük Post-Quantum/Kyber TLS ClientHello kaydını tek karede birleştir
+                if n >= 5 && buf[0] == 0x16 && buf[1] == 0x03 && buf[2] <= 0x04 {
+                    let rec_len = u16::from_be_bytes([buf[3], buf[4]]) as usize;
+                    let record_total = 5 + rec_len;
+                    if record_total > n && record_total <= 8192 {
+                        let deadline =
+                            tokio::time::Instant::now() + tokio::time::Duration::from_millis(25);
+                        while n < record_total {
+                            let remain =
+                                deadline.saturating_duration_since(tokio::time::Instant::now());
+                            if remain.is_zero() {
+                                break;
+                            }
+                            match tokio::time::timeout(
+                                remain,
+                                c_read.read(&mut buf[n..record_total]),
+                            )
+                            .await
+                            {
+                                Ok(Ok(0)) | Ok(Err(_)) | Err(_) => break,
+                                Ok(Ok(more)) => n += more,
+                            }
                         }
                     }
-                    if prev < payload.len() {
-                        o_write.write_all(&payload[prev..]).await?;
+                }
+
+                let payload = &buf[..n];
+                let all_sites_on = runtime_c.all_sites.load(Ordering::Relaxed);
+
+                // 1) TLS ClientHello parçalama (muafiyet ve hedef listesi denetimiyle)
+                if let Some(info) = crate::tls::parse_client_hello(payload) {
+                    let sni_domain = info
+                        .sni(payload)
+                        .and_then(|b| std::str::from_utf8(b).ok())
+                        .map(|s| s.trim().trim_end_matches('.').to_ascii_lowercase());
+
+                    let apply_bypass = if let Some(ref dom) = sni_domain {
+                        should_apply_dpi_bypass(
+                            dom,
+                            runtime_c.blacklist.as_ref(),
+                            all_sites_on,
+                            &runtime_c.passthrough_domains,
+                        )
+                    } else {
+                        false
+                    };
+
+                    if apply_bypass {
+                        if let Some(dom) = sni_domain {
+                            if let Ok(mut lock) = split_dom_c.lock() {
+                                *lock = Some(dom);
+                            }
+                        }
+                        let cuts = compute_tls_split_cuts(payload, &info, &runtime_c.steps);
+
+                        let mut prev = 0;
+                        for &cut in &cuts {
+                            if cut > prev && cut <= payload.len() {
+                                o_write.write_all(&payload[prev..cut]).await?;
+                                let _ = o_write.flush().await;
+                                tokio::time::sleep(tokio::time::Duration::from_millis(3)).await;
+                                prev = cut;
+                            }
+                        }
+                        if prev < payload.len() {
+                            o_write.write_all(&payload[prev..]).await?;
+                            let _ = o_write.flush().await;
+                        }
+                    } else {
+                        o_write.write_all(payload).await?;
                         let _ = o_write.flush().await;
                     }
                 } else if let Some(http_info) = crate::tls::parse_http_host(payload) {
                     // 2) HTTP Host başlığını parçalama
-                    let split_pt = (http_info.host_offset + http_info.host_len / 2).min(n - 1).max(1);
-                    o_write.write_all(&payload[..split_pt]).await?;
-                    let _ = o_write.flush().await;
-                    tokio::time::sleep(tokio::time::Duration::from_millis(3)).await;
-                    o_write.write_all(&payload[split_pt..]).await?;
-                    let _ = o_write.flush().await;
+                    let host_str = std::str::from_utf8(
+                        &payload[http_info.host_offset..http_info.host_offset + http_info.host_len],
+                    )
+                    .unwrap_or("")
+                    .split(':')
+                    .next()
+                    .unwrap_or("")
+                    .trim()
+                    .to_ascii_lowercase();
+
+                    let apply_bypass = should_apply_dpi_bypass(
+                        &host_str,
+                        runtime_c.blacklist.as_ref(),
+                        all_sites_on,
+                        &runtime_c.passthrough_domains,
+                    );
+
+                    if apply_bypass {
+                        let split_pt =
+                            (http_info.host_offset + http_info.host_len / 2).min(n - 1).max(1);
+                        o_write.write_all(&payload[..split_pt]).await?;
+                        let _ = o_write.flush().await;
+                        tokio::time::sleep(tokio::time::Duration::from_millis(3)).await;
+                        o_write.write_all(&payload[split_pt..]).await?;
+                        let _ = o_write.flush().await;
+                    } else {
+                        o_write.write_all(payload).await?;
+                    }
                 } else {
                     o_write.write_all(payload).await?;
                 }
@@ -1221,19 +1880,48 @@ async fn tunnel_bidirectional(
     };
 
     let stats_o = stats.clone();
-    let o_to_c = async {
+    let runtime_o = runtime.clone();
+    let split_dom_o = split_tls_domain.clone();
+    let o_to_c = async move {
         let mut buf = vec![0u8; 16384];
         let mut total = 0u64;
+        let mut got_server_hello = false;
+        let mut saw_fatal_tls_alert = false;
+
         loop {
-            let n = o_read.read(&mut buf).await?;
-            if n == 0 {
+            let n = match o_read.read(&mut buf).await {
+                Ok(0) | Err(_) => break,
+                Ok(n) => n,
+            };
+            if !got_server_hello {
+                if buf[0] == 0x16 {
+                    got_server_hello = true;
+                } else if total == 0 && n >= 6 && buf[0] == 0x15 && buf[5] == 0x02 {
+                    saw_fatal_tls_alert = true;
+                }
+            }
+            if c_write.write_all(&buf[..n]).await.is_err() {
                 break;
             }
-            c_write.write_all(&buf[..n]).await?;
             total += n as u64;
             stats_o.bytes_transferred.fetch_add(n as u64, Ordering::Relaxed);
             stats_o.on_client_bytes(client_ip, n as u64);
         }
+
+        if !got_server_hello && (total == 0 || saw_fatal_tls_alert) {
+            if let Some(domain) = split_dom_o.lock().ok().and_then(|g| g.clone()) {
+                if let Ok(mut set) = runtime_o.passthrough_domains.write() {
+                    set.insert(domain.clone());
+                }
+                stats_o.record_failure(
+                    &domain,
+                    "TLS_HANDSHAKE",
+                    "Bolunmus TLS el sikismasi reddedildi; otomatik duz gecise alindi",
+                    true,
+                );
+            }
+        }
+
         c_write.shutdown().await?;
         Ok::<u64, std::io::Error>(total)
     };
@@ -1252,6 +1940,7 @@ mod tests {
             bind_addr: SocketAddr::from(([127, 0, 0, 1], 0)),
             lan_ip: "192.168.1.50".into(),
             steps: Vec::new(),
+            ..Default::default()
         };
         let mut proxy = LanProxy::new(config);
         proxy.start().await.expect("Proxy başlatılmalı");
@@ -1277,6 +1966,7 @@ mod tests {
             bind_addr: SocketAddr::from(([127, 0, 0, 1], 0)),
             lan_ip: "192.168.1.50".into(),
             steps: Vec::new(),
+            ..Default::default()
         };
         let mut proxy = LanProxy::new(config);
         proxy.start().await.expect("Proxy başlatılmalı");
@@ -1302,6 +1992,7 @@ mod tests {
             bind_addr: SocketAddr::from(([127, 0, 0, 1], 0)),
             lan_ip: "127.0.0.1".into(),
             steps: Vec::new(),
+            ..Default::default()
         };
         let mut proxy = LanProxy::new(config);
         proxy.start().await.expect("Proxy başlatılmalı");
@@ -1365,6 +2056,7 @@ mod tests {
             bind_addr: SocketAddr::from(([127, 0, 0, 1], 0)),
             lan_ip: "127.0.0.1".into(),
             steps: Vec::new(),
+            ..Default::default()
         };
         let mut proxy = LanProxy::new(config);
         proxy.start().await.expect("Proxy başlatılmalı");
@@ -1407,6 +2099,7 @@ mod tests {
             bind_addr: SocketAddr::from(([127, 0, 0, 1], 0)),
             lan_ip: "127.0.0.1".into(),
             steps: Vec::new(),
+            ..Default::default()
         };
         let mut proxy = LanProxy::new(config);
         proxy.start().await.expect("Proxy başlatılmalı");
@@ -1464,6 +2157,7 @@ mod tests {
             bind_addr: SocketAddr::from(([127, 0, 0, 1], 0)),
             lan_ip: "127.0.0.1".into(),
             steps: Vec::new(),
+            ..Default::default()
         });
         proxy1.start().await.expect("Ilk proxy baslatilmali");
         let port = proxy1.bound_port().expect("Port atanmali");
@@ -1476,6 +2170,7 @@ mod tests {
             bind_addr: SocketAddr::from(([127, 0, 0, 1], port)),
             lan_ip: "127.0.0.1".into(),
             steps: Vec::new(),
+            ..Default::default()
         });
         proxy2
             .start()
@@ -1488,6 +2183,7 @@ mod tests {
             bind_addr: SocketAddr::from(([127, 0, 0, 1], port)),
             lan_ip: "127.0.0.1".into(),
             steps: Vec::new(),
+            ..Default::default()
         });
         let fallback_port = proxy3
             .start_with_fallback()
@@ -1551,5 +2247,219 @@ mod tests {
             vec![2, info.sni_offset - 9, info.sni_offset + info.sni_len / 2],
             "Fixed(2) ISP profillerinde de cerrahi 3 kesim (4 segment) uygulanmali"
         );
+    }
+
+    fn build_dns_query_with_type(txid: [u8; 2], host: &str, qtype: u16) -> Vec<u8> {
+        let mut query = Vec::with_capacity(64);
+        query.extend_from_slice(&[txid[0], txid[1], 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
+        for label in host.split('.') {
+            query.push(label.len() as u8);
+            query.extend_from_slice(label.as_bytes());
+        }
+        query.push(0x00);
+        query.extend_from_slice(&qtype.to_be_bytes());
+        query.extend_from_slice(&[0x00, 0x01]);
+        query
+    }
+
+    fn build_padded_client_hello(sni: &[u8], padding_len: usize) -> Vec<u8> {
+        let mut ch = Vec::new();
+        ch.extend_from_slice(&[0x03, 0x03]);
+        ch.extend_from_slice(&[0xAB; 32]);
+        ch.push(0x20);
+        ch.extend_from_slice(&[0xCD; 32]);
+        ch.extend_from_slice(&[0x00, 0x02, 0x13, 0x01]);
+        ch.push(0x01);
+        ch.push(0x00);
+
+        let mut exts = Vec::new();
+        // Pad first so SNI sits past the first 1000-byte TCP chunk.
+        exts.extend_from_slice(&0x0015u16.to_be_bytes());
+        exts.extend_from_slice(&(padding_len as u16).to_be_bytes());
+        exts.extend(std::iter::repeat_n(0u8, padding_len));
+
+        let mut sni_ext = Vec::new();
+        sni_ext.extend_from_slice(&((sni.len() + 3) as u16).to_be_bytes());
+        sni_ext.push(0x00);
+        sni_ext.extend_from_slice(&(sni.len() as u16).to_be_bytes());
+        sni_ext.extend_from_slice(sni);
+        exts.extend_from_slice(&0x0000u16.to_be_bytes());
+        exts.extend_from_slice(&(sni_ext.len() as u16).to_be_bytes());
+        exts.extend_from_slice(&sni_ext);
+
+        ch.extend_from_slice(&(exts.len() as u16).to_be_bytes());
+        ch.extend_from_slice(&exts);
+
+        let mut hs = vec![0x01];
+        let l = ch.len();
+        hs.push(((l >> 16) & 0xFF) as u8);
+        hs.push(((l >> 8) & 0xFF) as u8);
+        hs.push((l & 0xFF) as u8);
+        hs.extend_from_slice(&ch);
+
+        let mut rec = vec![0x16, 0x03, 0x01];
+        rec.extend_from_slice(&(hs.len() as u16).to_be_bytes());
+        rec.extend_from_slice(&hs);
+        rec
+    }
+
+    #[tokio::test]
+    async fn faz131_dns_https_type65_and_disabled_ipv6_aaaa_return_empty_noerror() {
+        let https_q = build_dns_query_with_type([0xAA, 0xBB], "cloudflare.com", 65);
+        for ipv6_on in [true, false] {
+            let resp = resolve_dns_wire_query(&https_q, ipv6_on, None)
+                .await
+                .expect("HTTPS Type 65 sorgusu aninda bos NOERROR donmeli");
+            assert_eq!(&resp[0..2], &[0xAA, 0xBB]);
+            assert_eq!(resp[3] & 0x0F, 0, "RCODE NOERROR olmali");
+            assert_eq!(u16::from_be_bytes([resp[4], resp[5]]), 1, "QDCOUNT=1");
+            assert_eq!(u16::from_be_bytes([resp[6], resp[7]]), 0, "ANCOUNT=0");
+        }
+
+        let aaaa_q = build_dns_query_with_type([0xCC, 0xDD], "example.com", 28);
+        let resp_v6_off = resolve_dns_wire_query(&aaaa_q, false, None)
+            .await
+            .expect("IPv6 kapaliyken AAAA sorgusu aninda bos NOERROR donmeli");
+        assert_eq!(&resp_v6_off[0..2], &[0xCC, 0xDD]);
+        assert_eq!(resp_v6_off[3] & 0x0F, 0);
+        assert_eq!(u16::from_be_bytes([resp_v6_off[6], resp_v6_off[7]]), 0);
+    }
+
+    #[tokio::test]
+    async fn faz131_dns_wire_cache_rewrites_transaction_id() {
+        let mut cached_resp = build_dns_query_with_type([0xAB, 0xCD], "cache-test.example", 1);
+        cached_resp[2] = 0x81;
+        cached_resp[3] = 0x80;
+        cached_resp[7] = 0x01;
+        cached_resp.extend_from_slice(&[0xc0, 0x0c, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3c, 0x00, 0x04]);
+        cached_resp.extend_from_slice(&[93, 184, 216, 34]);
+        cache_dns_wire_response("cache-test.example", 1, &cached_resp);
+
+        let q2 = build_dns_query_with_type([0x12, 0x34], "cache-test.example", 1);
+        let resp = resolve_dns_wire_query(&q2, false, None)
+            .await
+            .expect("Onbellekten yanit donmeli");
+        assert_eq!(&resp[0..2], &[0x12, 0x34]);
+        assert_eq!(&resp[resp.len() - 4..], &[93, 184, 216, 34]);
+    }
+
+    #[test]
+    fn faz131_safelist_and_blacklist_gating_respects_all_sites_and_exemptions() {
+        assert!(is_builtin_safe_passthrough("giris.turkiye.gov.tr"));
+        assert!(is_builtin_safe_passthrough("sube.garantibbva.com.tr"));
+        assert!(!is_builtin_safe_passthrough("discord.com"));
+
+        let bl = Arc::new(std::sync::RwLock::new(crate::config::Blacklist::from_lines("discord.com\n")));
+        let exemptions = Arc::new(std::sync::RwLock::new(std::collections::HashSet::from([
+            "custom-bank.com".to_string(),
+        ])));
+
+        assert!(should_apply_dpi_bypass("discord.com", Some(&bl), false, &exemptions));
+        assert!(!should_apply_dpi_bypass("example.org", Some(&bl), false, &exemptions));
+        assert!(should_apply_dpi_bypass("example.org", Some(&bl), true, &exemptions));
+        assert!(!should_apply_dpi_bypass("giris.turkiye.gov.tr", Some(&bl), true, &exemptions));
+        assert!(!should_apply_dpi_bypass("sub.custom-bank.com", Some(&bl), true, &exemptions));
+    }
+
+    #[tokio::test]
+    async fn faz131_coalesces_segmented_post_quantum_client_hello_and_auto_exempts_on_rst() {
+        let upstream = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let upstream_port = upstream.local_addr().unwrap().port();
+        let received_lens = Arc::new(Mutex::new(Vec::<usize>::new()));
+        let received_lens_srv = received_lens.clone();
+
+        tokio::spawn(async move {
+            for idx in 0..2 {
+                if let Ok((mut s, _)) = upstream.accept().await {
+                    let mut buf = vec![0u8; 4096];
+                    let n = s.read(&mut buf).await.unwrap_or(0);
+                    received_lens_srv.lock().unwrap().push(n);
+                    if idx == 0 {
+                        // First attempt simulates a strict server rejecting split handshake immediately.
+                        drop(s);
+                    } else {
+                        let _ = s.write_all(&[0x16, 0x03, 0x03, 0x00, 0x04, 0x02, 0x00, 0x00, 0x00]).await;
+                    }
+                }
+            }
+        });
+
+        let exemptions = Arc::new(std::sync::RwLock::new(std::collections::HashSet::new()));
+        let mut proxy = LanProxy::new(ProxyConfig {
+            bind_addr: SocketAddr::from(([127, 0, 0, 1], 0)),
+            lan_ip: "127.0.0.1".into(),
+            steps: vec![crate::strategy::Step::FragmentTls {
+                mode: crate::tls::SplitMode::Fixed(2),
+            }],
+            all_sites: Arc::new(std::sync::atomic::AtomicBool::new(true)),
+            passthrough_domains: exemptions.clone(),
+            ..Default::default()
+        });
+        proxy.start().await.expect("Proxy baslamali");
+        let proxy_port = proxy.bound_port().unwrap();
+        let stats = proxy.stats();
+
+        let hello = build_padded_client_hello(b"strict-bank.example", 1500);
+        assert!(hello.len() >= 1550);
+
+        // 1. Send ClientHello in two segments so SNI is past the first 1000-byte chunk.
+        let mut c1 = TcpStream::connect(("127.0.0.1", proxy_port)).await.unwrap();
+        c1.write_all(&[0x05, 0x01, 0x00]).await.unwrap();
+        let mut r = [0u8; 2];
+        c1.read_exact(&mut r).await.unwrap();
+        let mut req = vec![0x05, 0x01, 0x00, 0x01, 127, 0, 0, 1];
+        req.extend_from_slice(&upstream_port.to_be_bytes());
+        c1.write_all(&req).await.unwrap();
+        let mut rep = [0u8; 10];
+        c1.read_exact(&mut rep).await.unwrap();
+
+        c1.write_all(&hello[..1000]).await.unwrap();
+        c1.flush().await.unwrap();
+        tokio::time::sleep(tokio::time::Duration::from_millis(5)).await;
+        c1.write_all(&hello[1000..]).await.unwrap();
+        c1.flush().await.unwrap();
+        let mut dummy = [0u8; 16];
+        let _ = c1.read(&mut dummy).await;
+
+        tokio::time::sleep(tokio::time::Duration::from_millis(40)).await;
+        assert!(
+            exemptions.read().unwrap().contains("strict-bank.example"),
+            "El sikismada yanitsiz kopan site otomatik muaf listesine alinmali"
+        );
+        let failures = stats.failed_connections();
+        assert!(
+            failures.iter().any(|f| f.domain == "strict-bank.example" && f.stage == "TLS_HANDSHAKE" && f.auto_exempted),
+            "Basarisiz el sikisma FailureRingBuffer icinde kaydedilmeli"
+        );
+
+        // 2. Retry on the exempted domain should deliver the whole handshake unsplit.
+        let mut c2 = TcpStream::connect(("127.0.0.1", proxy_port)).await.unwrap();
+        c2.write_all(&[0x05, 0x01, 0x00]).await.unwrap();
+        c2.read_exact(&mut r).await.unwrap();
+        c2.write_all(&req).await.unwrap();
+        c2.read_exact(&mut rep).await.unwrap();
+        c2.write_all(&hello).await.unwrap();
+        let mut srv_resp = [0u8; 9];
+        c2.read_exact(&mut srv_resp).await.unwrap();
+        assert_eq!(srv_resp[0], 0x16);
+
+        proxy.stop_and_wait().await;
+    }
+
+    #[test]
+    fn faz131_failure_ring_buffer_deduplicates_and_caps_at_50() {
+        let stats = ProxyStats::default();
+        stats.record_failure("broken.example", "CONNECT", "timeout", false);
+        stats.record_failure("broken.example", "CONNECT", "timeout", false);
+        let list = stats.failed_connections();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].hit_count, 2);
+
+        for i in 0..60 {
+            stats.record_failure(&format!("site-{i}.example"), "TLS_HANDSHAKE", "reset", true);
+        }
+        let capped = stats.failed_connections();
+        assert_eq!(capped.len(), 50);
+        assert_eq!(capped[0].domain, "site-59.example");
     }
 }

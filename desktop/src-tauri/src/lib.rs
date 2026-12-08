@@ -19,6 +19,37 @@ pub fn run() {
         crate::android_bridge::protect_socket(fd)
     });
 
+    {
+        static DOH_AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
+        anticore_core::proxy::set_doh_resolver(|query| {
+            let agent = DOH_AGENT.get_or_init(|| {
+                ureq::AgentBuilder::new()
+                    .timeout_connect(std::time::Duration::from_millis(1200))
+                    .timeout_read(std::time::Duration::from_millis(1200))
+                    .build()
+            });
+            for endpoint in ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"] {
+                if let Ok(resp) = agent
+                    .post(endpoint)
+                    .set("Content-Type", "application/dns-message")
+                    .set("Accept", "application/dns-message")
+                    .send_bytes(query)
+                {
+                    if resp.status() == 200 {
+                        use std::io::Read;
+                        let mut body = Vec::with_capacity(512);
+                        if resp.into_reader().take(4096).read_to_end(&mut body).is_ok()
+                            && body.len() >= 12
+                        {
+                            return Some(body);
+                        }
+                    }
+                }
+            }
+            None
+        });
+    }
+
     // Taşınabilir tek dosya modu: sürücü ve DLL dosyalarını başlatma anında sağla
     commands::ensure_windivert_files(None);
 
@@ -199,6 +230,11 @@ pub fn run() {
             commands::get_system_network_topology,
             commands::send_telemetry_beacon,
             commands::drain_captured_domains,
+            commands::get_failed_connections,
+            commands::clear_failed_connections,
+            commands::get_passthrough_domains,
+            commands::add_passthrough_domain,
+            commands::remove_passthrough_domain,
             tray::get_tray_minimize,
             tray::set_tray_minimize,
             tray::get_show_tray_icon,

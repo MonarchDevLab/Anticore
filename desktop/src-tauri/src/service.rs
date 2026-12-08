@@ -175,6 +175,12 @@ pub struct Engine {
     active_tun_fd: Arc<std::sync::atomic::AtomicI32>,
     #[cfg(target_os = "android")]
     android_proxy: Arc<Mutex<Option<anticore_core::proxy::LanProxy>>>,
+    #[allow(dead_code)]
+    pub all_sites_flag: Arc<AtomicBool>,
+    #[allow(dead_code)]
+    pub quic_block_flag: Arc<AtomicBool>,
+    pub passthrough_domains: Arc<std::sync::RwLock<std::collections::HashSet<String>>>,
+    pub last_proxy_stats: Arc<Mutex<Option<Arc<anticore_core::proxy::ProxyStats>>>>,
 }
 
 impl Engine {
@@ -196,6 +202,10 @@ impl Engine {
             active_tun_fd: Arc::new(std::sync::atomic::AtomicI32::new(-1)),
             #[cfg(target_os = "android")]
             android_proxy: Arc::new(Mutex::new(None)),
+            all_sites_flag: Arc::new(AtomicBool::new(true)),
+            quic_block_flag: Arc::new(AtomicBool::new(true)),
+            passthrough_domains: Arc::new(std::sync::RwLock::new(std::collections::HashSet::new())),
+            last_proxy_stats: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -541,7 +551,7 @@ impl Engine {
         profile_id: &str,
         blacklist: anticore_core::config::Blacklist,
         steps: Vec<anticore_core::strategy::Step>,
-        _config: &EngineConfig,
+        config: &EngineConfig,
         _dll_dir: Option<std::path::PathBuf>,
         on_log: impl Fn(String) + Send + 'static,
     ) -> Result<(), String> {
@@ -565,14 +575,28 @@ impl Engine {
             crate::android_bridge::protect_socket(fd)
         });
 
+        self.all_sites_flag.store(config.all_sites, Ordering::SeqCst);
+        self.quic_block_flag.store(config.quic_engelle, Ordering::SeqCst);
+        if let Ok(mut lock) = self.blacklist.write() {
+            *lock = blacklist;
+        }
+        let blacklist_ref = self.blacklist.clone();
+
         // 1. Android yerel SOCKS5 proxy motorunu başlat (127.0.0.1:10808 veya yedek port)
         let proxy_config = anticore_core::proxy::ProxyConfig {
             bind_addr: std::net::SocketAddr::from(([127, 0, 0, 1], 10808)),
             lan_ip: "127.0.0.1".into(),
             steps,
+            blacklist: Some(self.blacklist.clone()),
+            all_sites: self.all_sites_flag.clone(),
+            block_quic: self.quic_block_flag.clone(),
+            passthrough_domains: self.passthrough_domains.clone(),
         };
         let mut proxy = anticore_core::proxy::LanProxy::new(proxy_config);
         let proxy_stats = proxy.stats();
+        if let Ok(mut guard) = self.last_proxy_stats.lock() {
+            *guard = Some(proxy_stats.clone());
+        }
 
         let bound_port = tauri::async_runtime::block_on(async {
             proxy.start_with_fallback().await
@@ -625,11 +649,6 @@ impl Engine {
         self.stats.packets_seen.store(0, Ordering::Relaxed);
         self.stats.packets_touched.store(0, Ordering::Relaxed);
         self.stats.passthrough.store(0, Ordering::Relaxed);
-
-        if let Ok(mut lock) = self.blacklist.write() {
-            *lock = blacklist;
-        }
-        let blacklist_ref = self.blacklist.clone();
 
         *self.started_at.lock().unwrap() = Some(Instant::now());
         self.running.store(true, Ordering::SeqCst);

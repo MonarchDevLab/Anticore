@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -15,6 +17,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import org.amnezia.awg.hevtunnel.TProxyService
 import java.io.File
+import java.net.Inet6Address
 
 class AnticoreVpnService : VpnService() {
 
@@ -26,6 +29,7 @@ class AnticoreVpnService : VpnService() {
         const val ACTION_STOP = "com.anticore.desktop.STOP_VPN"
         const val CHANNEL_ID = "anticore_vpn_channel"
         const val NOTIFICATION_ID = 1001
+        const val VPN_MTU = 1500
 
         @Volatile
         var instance: AnticoreVpnService? = null
@@ -180,25 +184,57 @@ class AnticoreVpnService : VpnService() {
     private fun startHevTunnelWithPort(fd: Int) {
         val socksPort = AnticoreBridge.socksPort
         val tun2socksConfig = """
+            |tunnel:
+            |  mtu: $VPN_MTU
             |misc:
             |  task-stack-size: 81920
             |socks5:
             |  port: $socksPort
             |  address: 127.0.0.1
-            |  udp: udp
-            |  mtu: 8500
+            |  udp: 'udp'
         """.trimMargin("|")
 
         val configFile = File(cacheDir, "hevtunnel.yaml")
         configFile.writeText(tun2socksConfig)
 
-        Log.i(TAG, "Starting hevtunnel with config: ${configFile.absolutePath} (fd=$fd, port=$socksPort)")
+        Log.i(TAG, "Starting hevtunnel with config: ${configFile.absolutePath} (fd=$fd, port=$socksPort, mtu=$VPN_MTU)")
         try {
             TProxyService.TProxyStartService(configFile.absolutePath, fd)
             activeHevPort = socksPort
             Log.i(TAG, "hevtunnel başarıyla başlatıldı (port=$socksPort)")
         } catch (t: Throwable) {
             Log.e(TAG, "hevtunnel başlatma hatası: ${t.message}", t)
+        }
+    }
+
+    private fun hasGlobalPhysicalIpv6(): Boolean {
+        return try {
+            val cm = getSystemService(ConnectivityManager::class.java) ?: return false
+            for (net in cm.allNetworks) {
+                val caps = cm.getNetworkCapabilities(net) ?: continue
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
+                if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) continue
+                val lp = cm.getLinkProperties(net) ?: continue
+                val hasGlobalAddr = lp.linkAddresses.any { la ->
+                    val addr = la.address
+                    addr is Inet6Address &&
+                        !addr.isLinkLocalAddress &&
+                        !addr.isLoopbackAddress &&
+                        !addr.isSiteLocalAddress &&
+                        !addr.isMulticastAddress &&
+                        ((addr.address[0].toInt() and 0xfe) != 0xfc)
+                }
+                val hasDefaultV6Route = lp.routes.any { r ->
+                    r.isDefaultRoute && r.destination.address is Inet6Address
+                }
+                if (hasGlobalAddr && hasDefaultV6Route) {
+                    return true
+                }
+            }
+            false
+        } catch (e: Throwable) {
+            Log.w(TAG, "IPv6 ağ yeteneği kontrolü başarısız, IPv4-only devam ediliyor: ${e.message}")
+            false
         }
     }
 
@@ -218,21 +254,34 @@ class AnticoreVpnService : VpnService() {
         }
 
         try {
+            val enableIpv6 = hasGlobalPhysicalIpv6()
+            try {
+                AnticoreBridge.onIpv6StatusChanged(enableIpv6)
+            } catch (_: Throwable) {}
+
             val builder = Builder()
                 .setSession("Anticore")
-                .setMtu(1500)
+                .setMtu(VPN_MTU)
                 .addAddress("10.10.10.10", 32)
                 .addDnsServer("1.1.1.1")
                 .addDnsServer("8.8.8.8")
                 .addRoute("0.0.0.0", 0)
 
-            // IPv6 desteği: rota ve DNS ekle (desteklenmeyen ağlarda sessizce devam et)
-            try {
-                builder.addAddress("fd00::1", 128)
-                builder.addRoute("::", 0)
-                builder.addDnsServer("2606:4700:4700::1111")
-            } catch (e: Exception) {
-                Log.w(TAG, "IPv6 tünel yapılandırması atlandı: ${e.message}")
+            // Fiziksel ağda küresel IPv6 çıkışı varsa IPv6 tüneli aç; aksi halde IPv4-only tut.
+            if (enableIpv6) {
+                try {
+                    builder.addAddress("fd00::1", 128)
+                    builder.addRoute("::", 0)
+                    builder.addDnsServer("2606:4700:4700::1111")
+                    Log.i(TAG, "Küresel IPv6 algılandı; IPv6 tünel rotası etkinleştirildi")
+                } catch (e: Exception) {
+                    try {
+                        AnticoreBridge.onIpv6StatusChanged(false)
+                    } catch (_: Throwable) {}
+                    Log.w(TAG, "IPv6 tünel yapılandırması atlandı: ${e.message}")
+                }
+            } else {
+                Log.i(TAG, "Fiziksel ağda küresel IPv6 bulunamadı; IPv4-only tünel açılıyor")
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

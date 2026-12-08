@@ -45,7 +45,7 @@ export default function App() {
   const [logs, setLogs] = useState<string[]>([]);
   const [topError, setTopError] = useState<string | null>(null);
   const [elevating, setElevating] = useState(false);
-  const [currentAppVersion, setCurrentAppVersion] = useState<string>("0.4.0");
+  const [currentAppVersion, setCurrentAppVersion] = useState<string>("0.4.1");
   const [updateAvailable, setUpdateAvailable] = useState<string | null>(null);
   const [broadcastUpdate, setBroadcastUpdate] = useState<BroadcastUpdatePayload | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
@@ -224,7 +224,7 @@ export default function App() {
       onUpdateBroadcast: (update) => {
         if (!update || !update.version) return;
         void api.getAppVersion().then((ver) => {
-          const effectiveCurrent = (ver || currentAppVersion || "0.4.0").trim().replace(/^v+/i, "");
+          const effectiveCurrent = (ver || currentAppVersion || "0.4.1").trim().replace(/^v+/i, "");
           const candidateVer = update.version.trim().replace(/^v+/i, "");
           if (isNewerVersion(effectiveCurrent, candidateVer)) {
             setUpdateAvailable(candidateVer);

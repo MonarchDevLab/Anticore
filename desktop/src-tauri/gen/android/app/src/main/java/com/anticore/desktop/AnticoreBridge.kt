@@ -73,4 +73,7 @@ object AnticoreBridge {
 
     @JvmStatic
     external fun onVpnPermissionDenied()
+
+    @JvmStatic
+    external fun onIpv6StatusChanged(enabled: Boolean)
 }

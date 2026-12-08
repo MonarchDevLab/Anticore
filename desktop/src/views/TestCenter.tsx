@@ -8,8 +8,20 @@ import {
   Zap,
   CheckCircle2,
   XCircle,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  X,
 } from "lucide-react";
-import { api, onBlockcheckProgress, type BlockcheckProgress, type BlockcheckResult, type ProbeDto } from "../lib/tauri";
+import {
+  api,
+  onBlockcheckProgress,
+  type BlockcheckProgress,
+  type BlockcheckResult,
+  type FailedConnectionEntry,
+  type ProbeDto,
+} from "../lib/tauri";
 import { useI18n } from "../lib/i18n";
 import EmptyState from "../components/EmptyState";
 import Guide from "../components/Guide";
@@ -42,6 +54,29 @@ export default function TestCenter({ pushLog }: { pushLog: (l: string) => void }
   // Sonuç listesi filtre/sıralama
   const [resultFilter, setResultFilter] = useState<ResultFilter>("all");
   const [sortByLatency, setSortByLatency] = useState(false);
+
+  // Hata alan siteler teşhis halkası & muafiyetler
+  const [failedSites, setFailedSites] = useState<FailedConnectionEntry[]>([]);
+  const [passthroughDomains, setPassthroughDomains] = useState<string[]>([]);
+  const [failuresBusy, setFailuresBusy] = useState(false);
+
+  const loadDiagnostics = async () => {
+    setFailuresBusy(true);
+    try {
+      const [failed, exemptions] = await Promise.all([
+        api.getFailedConnections().catch(() => []),
+        api.getPassthroughDomains().catch(() => []),
+      ]);
+      setFailedSites(Array.isArray(failed) ? failed : []);
+      setPassthroughDomains(Array.isArray(exemptions) ? exemptions : []);
+    } finally {
+      setFailuresBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadDiagnostics();
+  }, []);
 
   const seq = useRef(0);
   const nextId = () => ++seq.current;
@@ -199,6 +234,129 @@ export default function TestCenter({ pushLog }: { pushLog: (l: string) => void }
               ]
         }
       />
+
+      {/* Son Hata Alan Siteler & Muafiyet */}
+      <section className="card p-5 lg:p-6 border border-white/[0.08] rounded-2xl space-y-4 tabular-nums">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-white/[0.08]">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-alert/10 border border-alert/25 text-alert">
+              <ShieldAlert size={18} strokeWidth={2} />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-paper-bright">{t("test_failures_title")}</h3>
+              <p className="text-xs text-paper-muted mt-0.5">{t("test_failures_desc")}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => void loadDiagnostics()}
+              disabled={failuresBusy}
+              className="btn btn-secondary !py-1.5 !px-3 text-xs"
+            >
+              <RefreshCw size={13} className={failuresBusy ? "animate-spin" : ""} />
+              <span>{t("test_failures_refresh")}</span>
+            </button>
+            {failedSites.length > 0 && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await api.clearFailedConnections().catch(() => {});
+                  setFailedSites([]);
+                }}
+                className="btn btn-secondary !py-1.5 !px-3 text-xs text-paper-muted"
+              >
+                <Trash2 size={13} />
+                <span>{t("test_failures_clear")}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {failedSites.length === 0 ? (
+          <p className="text-xs text-paper-faint py-2">{t("test_failures_empty")}</p>
+        ) : (
+          <ul className="divide-y divide-white/[0.06] max-h-64 overflow-y-auto">
+            {failedSites.map((entry) => {
+              const isExempt = entry.auto_exempted || passthroughDomains.includes(entry.domain);
+              return (
+                <li
+                  key={`${entry.domain}-${entry.stage}`}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2.5 px-1"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono text-xs font-semibold text-paper-bright truncate">
+                        {entry.domain}
+                      </span>
+                      <span className="badge badge-muted text-[10px]">{entry.stage}</span>
+                      {entry.hit_count > 1 && (
+                        <span className="text-[11px] font-mono text-paper-faint">x{entry.hit_count}</span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-paper-muted truncate">{entry.reason}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isExempt ? (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-live/10 border border-live/25 px-2.5 py-1 text-[11px] font-semibold text-live">
+                        <ShieldCheck size={12} />
+                        <span>{t("test_failures_auto_exempted")}</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await api.addPassthroughDomain(entry.domain);
+                            setPassthroughDomains((prev) =>
+                              prev.includes(entry.domain) ? prev : [...prev, entry.domain].sort(),
+                            );
+                            pushLog(`[+] ${entry.domain} düz geçiş muafiyetine eklendi.`);
+                          } catch (e) {
+                            pushLog(`[!] Muafiyet hatası: ${String(e)}`);
+                          }
+                        }}
+                        className="btn btn-primary !py-1 !px-2.5 text-[11px]"
+                      >
+                        {t("test_failures_exempt_btn")}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {passthroughDomains.length > 0 && (
+          <div className="pt-3 border-t border-white/[0.08] space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-paper-muted">
+              {t("test_exemptions_label")} ({passthroughDomains.length})
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {passthroughDomains.map((dom) => (
+                <span
+                  key={dom}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-surface-subtle border border-white/[0.08] px-2.5 py-1 text-xs font-mono text-paper"
+                >
+                  <span>{dom}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${dom}`}
+                    onClick={async () => {
+                      await api.removePassthroughDomain(dom).catch(() => {});
+                      setPassthroughDomains((prev) => prev.filter((x) => x !== dom));
+                    }}
+                    className="text-paper-faint hover:text-alert cursor-pointer"
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* Otomatik Keşif Bölümü */}
       <section className="card p-5 lg:p-6 border border-white/[0.08] rounded-2xl space-y-4">
