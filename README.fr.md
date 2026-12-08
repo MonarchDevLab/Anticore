@@ -1,243 +1,202 @@
 <div align="center">
 
 <p align="center">
-  <img src="assets/banner.png?v=0.4.1-3d" alt="ANTICORE - Zero-Loss DPI Circumvention Suite" width="100%" style="max-width: 880px;" />
+  <img src="assets/banner-en.png?v=0.4.1-r2" alt="Anticore - Zero-Loss DPI Circumvention Suite" width="100%" />
 </p>
 
 # ANTICORE
 
-### Suite open-source haute performance de contournement DPI et de liberté réseau pour Windows, macOS et Android sans perte de débit
-
-[![Version](https://img.shields.io/github/v/release/MonarchDevLab/Anticore?style=for-the-badge&color=20ffa0&labelColor=08090D&logo=github)](https://github.com/MonarchDevLab/Anticore/releases/latest)
-[![Téléchargements](https://img.shields.io/github/downloads/MonarchDevLab/Anticore/total?style=for-the-badge&color=20f2ff&labelColor=08090D)](https://github.com/MonarchDevLab/Anticore/releases/latest)
-[![Plateforme](https://img.shields.io/badge/Plateforme-Windows%20%7C%20macOS%20%7C%20Android-20f2ff?style=for-the-badge&labelColor=08090D)](https://github.com/MonarchDevLab/Anticore/releases/latest)
-[![Noyau](https://img.shields.io/badge/Noyau-WinDivert%20%2B%20macOS%20UTUN-FF2A4D?style=for-the-badge&labelColor=08090D)](https://github.com/MonarchDevLab/Anticore)
-[![Interface](https://img.shields.io/badge/Interface-Tauri%202.0%20%2B%20React%2019-FFE600?style=for-the-badge&labelColor=08090D)](https://github.com/MonarchDevLab/Anticore)
-[![Tests](https://img.shields.io/badge/Tests-72%20Réussis-20ffa0?style=for-the-badge&labelColor=08090D)](https://github.com/MonarchDevLab/Anticore)
-[![Protection](https://img.shields.io/badge/Protection-Zero%20Leakage%20PASS-20f2ff?style=for-the-badge&labelColor=08090D)](https://github.com/MonarchDevLab/Anticore)
-[![Signature](https://img.shields.io/badge/Signature-Minisign%20Vérifié-20ffa0?style=for-the-badge&labelColor=08090D)](https://github.com/MonarchDevLab/Anticore/releases/latest)
-[![Licence](https://img.shields.io/badge/Licence-MIT-FFFFFF?style=for-the-badge&labelColor=08090D)](LICENSE)
-
-<br />
+### Suite open-source locale de contournement DPI sans perte de débit pour Windows, macOS et Android
 
 <p align="center">
-  <a href="README.md"><img src="assets/languages/badge-tr.svg" alt="Türkçe" height="28" /></a>&nbsp;
-  <a href="README.en.md"><img src="assets/languages/badge-en.svg" alt="English" height="28" /></a>&nbsp;
-  <a href="README.ru.md"><img src="assets/languages/badge-ru.svg" alt="Русский" height="28" /></a>&nbsp;
-  <a href="README.de.md"><img src="assets/languages/badge-de.svg" alt="Deutsch" height="28" /></a>&nbsp;
-  <a href="README.fr.md"><img src="assets/languages/badge-fr.svg" alt="Français" height="28" /></a>
+  <a href="https://github.com/MonarchDevLab/Anticore/releases/latest"><img src="https://img.shields.io/github/v/release/MonarchDevLab/Anticore?style=for-the-badge&color=07090E&labelColor=0D131D&logo=github&logoColor=00F5A0" alt="Version" /></a>
+  <a href="https://github.com/MonarchDevLab/Anticore/releases/latest"><img src="https://img.shields.io/github/downloads/MonarchDevLab/Anticore/total?style=for-the-badge&color=07090E&labelColor=0D131D&logo=github&logoColor=00EDFF" alt="Téléchargements" /></a>
+  <a href="https://github.com/MonarchDevLab/Anticore/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MonarchDevLab/Anticore/ci.yml?branch=main&style=for-the-badge&color=07090E&labelColor=0D131D&logo=githubactions&logoColor=00F5A0" alt="Statut CI" /></a>
+  <img src="https://img.shields.io/badge/Plateforme-Windows%20%7C%20macOS%20%7C%20Android-07090E?style=for-the-badge&labelColor=0D131D&logo=windows&logoColor=00EDFF" alt="Plateforme" />
+  <img src="https://img.shields.io/badge/Stack-Rust%202021%20%C2%B7%20Tauri%202.0%20%C2%B7%20React%2018.3-07090E?style=for-the-badge&labelColor=0D131D&logo=rust&logoColor=FF642B" alt="Stack" />
+  <img src="https://img.shields.io/badge/Pilotes-WinDivert%20%C2%B7%20utun%20%C2%B7%20VpnService-07090E?style=for-the-badge&labelColor=0D131D&logo=shield&logoColor=00EDFF" alt="Pilotes" />
+  <img src="https://img.shields.io/badge/Tests-132%2F132%20R%C3%A9ussis-07090E?style=for-the-badge&labelColor=0D131D&logo=checkmarx&logoColor=00F5A0" alt="Tests" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Licence-MIT%20%C2%B7%20Minisign-07090E?style=for-the-badge&labelColor=0D131D&logo=opensourceinitiative&logoColor=FFFFFF" alt="Licence" /></a>
 </p>
 
-<br />
+<p align="center">
+  <strong>Découpage chirurgical TLS en 3 coupes, DoH RFC 8484 rapide et moteur local sans relais distant</strong><br />
+  <em>Conçu par Monolith Works · Distribué via MonarchDevLab</em>
+</p>
 
-**Moteur de manipulation de paquets local de nouvelle génération conçu pour contourner la censure des FAI et les boîtes d'inspection approfondie des paquets (DPI). Fonctionne entièrement en local sans routage vers des serveurs VPN ou proxys tiers — préservant 100 % de votre débit et de votre latence.**
-
-<br />
-
-<table width="100%" align="center">
-  <tr>
-    <td width="25%" align="center">
-      <a href="#options-de-téléchargement-v039"><img src="https://img.shields.io/badge/01-TÉLÉCHARGEMENTS-20ffa0?style=for-the-badge&labelColor=08090D" alt="01 Téléchargements" /></a>
-    </td>
-    <td width="25%" align="center">
-      <a href="#quest-ce-que-anticore"><img src="https://img.shields.io/badge/02-ARCHITECTURE-20f2ff?style=for-the-badge&labelColor=08090D" alt="02 Architecture" /></a>
-    </td>
-    <td width="25%" align="center">
-      <a href="#fonctionnalités-clés"><img src="https://img.shields.io/badge/03-FONCTIONS-FFE600?style=for-the-badge&labelColor=08090D" alt="03 Fonctions" /></a>
-    </td>
-    <td width="25%" align="center">
-      <a href="#fonctionnement"><img src="https://img.shields.io/badge/04-FLUX-FF7733?style=for-the-badge&labelColor=08090D" alt="04 Flux" /></a>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <a href="README.md"><strong>[ TR ] TÜRKÇE</strong></a> &nbsp;|&nbsp;
+  <a href="README.en.md"><strong>[ EN ] ENGLISH</strong></a> &nbsp;|&nbsp;
+  <a href="README.ru.md"><strong>[ RU ] РУССКИЙ</strong></a> &nbsp;|&nbsp;
+  <a href="README.de.md"><strong>[ DE ] DEUTSCH</strong></a> &nbsp;|&nbsp;
+  <a href="README.fr.md"><strong>[ FR ] FRANÇAIS</strong></a>
+</p>
 
 </div>
 
 ---
 
-## Options de téléchargement (v0.4.1)
+## Table des matières
 
-Tous les exécutables sont directement compilés depuis les sources, exempts de chemins de construction (Zero Leakage) et signés avec Minisign.
+- [1. Aperçu](#1-aperçu)
+- [2. Téléchargements et installation (v0.4.1)](#2-téléchargements-et-installation-v041)
+- [3. Architecture et pipeline de paquets](#3-architecture-et-pipeline-de-paquets)
+- [4. Capacités clés et nouveautés v0.4.1](#4-capacités-clés-et-nouveautés-v041)
+- [5. Profils FAI intégrés](#5-profils-fai-intégrés)
+- [6. Sécurité et suite de tests](#6-sécurité-et-suite-de-tests)
+- [7. Compiler depuis les sources](#7-compiler-depuis-les-sources)
+- [8. Questions fréquentes (FAQ)](#8-questions-fréquentes-faq)
+- [9. Propriété et licence](#9-propriété-et-licence)
 
-<table width="100%" align="center">
-  <thead>
-    <tr>
-      <th width="33.3%" align="center">
-        <img src="https://img.shields.io/badge/01-PORTABLE_EXE-20ffa0?style=for-the-badge&labelColor=08090D" alt="Portable" /><br /><br />
-        <b>Version Portable (EXE)</b><br />
-        <small>Sans installation. Prêt à l'emploi depuis un dossier ou une clé USB. Ne modifie pas le registre.</small>
-      </th>
-      <th width="33.3%" align="center">
-        <img src="https://img.shields.io/badge/02-SETUP_EXE-20f2ff?style=for-the-badge&labelColor=08090D" alt="Setup EXE" /><br /><br />
-        <b>Installateur Standard (EXE)</b><br />
-        <small>Raccourcis bureau et menu démarrer, mises à jour automatiques et désinstallation propre.</small>
-      </th>
-      <th width="33.3%" align="center">
-        <img src="https://img.shields.io/badge/03-MSI_ENTERPRISE-FFE600?style=for-the-badge&labelColor=08090D" alt="MSI Enterprise" /><br /><br />
-        <b>Package Entreprise (MSI)</b><br />
-        <small>Pour déploiements via Active Directory GPO, Microsoft Intune ou SCCM.</small>
-      </th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore.exe"><img src="https://img.shields.io/badge/TÉLÉCHARGER_.EXE-17.6_MB-20ffa0?style=for-the-badge&labelColor=08090D" alt="Télécharger EXE" /></a>
-      </td>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64-setup.exe"><img src="https://img.shields.io/badge/TÉLÉCHARGER_.EXE-4.79_MB-20f2ff?style=for-the-badge&labelColor=08090D" alt="Télécharger EXE" /></a>
-      </td>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64_en-US.msi"><img src="https://img.shields.io/badge/TÉLÉCHARGER_.MSI-6.88_MB-FFE600?style=for-the-badge&labelColor=08090D" alt="Télécharger MSI" /></a>
-      </td>
-    </tr>
-    <tr>
-      <td align="center" bgcolor="#161b22">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore.exe"><img src="https://img.shields.io/badge/STANDALONE-Anticore.exe_(17.6_MB)-20ffa0?style=flat-square&labelColor=08090D" alt="Anticore.exe" /></a>
-      </td>
-      <td align="center" bgcolor="#161b22">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64-setup.exe"><img src="https://img.shields.io/badge/SETUP_INSTALLATEUR-Anticore__0.4.1__x64--setup.exe-20f2ff?style=flat-square&labelColor=08090D" alt="Setup" /></a>
-      </td>
-      <td align="center" bgcolor="#161b22">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/latest"><img src="https://img.shields.io/badge/ARCHIVE-Toutes_les_versions-FFFFFF?style=flat-square&labelColor=08090D" alt="Toutes les versions" /></a>
-      </td>
-    </tr>
-  </tbody>
-</table>
+---
 
-### Station Mobile Android (v0.4.1)
+## 1. Aperçu
 
-Client natif de contournement DNS & DPI pour Android (API 26 / Android 8.0+) :
+**Anticore (`v0.4.1`)** est une suite open-source et locale de contournement de l'inspection approfondie des paquets (DPI) et du filtrage DNS pour Windows, macOS et Android. Sans acheminer le trafic via des serveurs VPN tiers, Anticore fragmente uniquement le premier paquet applicatif TCP directement sur votre appareil (`decide_packet` en ~`0,74 us`), préservant 100 % du débit et la latence d'origine. Le moteur est développé en **Rust 2021** avec une interface **Tauri 2.0**, **React 18.3**, **TypeScript 5.5** et **Tailwind CSS 4**.
 
-<table width="100%" align="center">
-  <thead>
-    <tr>
-      <th width="50%" align="center">
-        <img src="https://img.shields.io/badge/01-ANDROID_APK-20ffa0?style=for-the-badge&labelColor=08090D" alt="Android APK" /><br /><br />
-        <b>Paquet APK Universel</b><br />
-        <small>Architectures ARM64 (aarch64), ARMv7 et x86_64 prises en charge.</small>
-      </th>
-      <th width="50%" align="center">
-        <img src="https://img.shields.io/badge/02-SÉCURITÉ_MOBILE-20f2ff?style=for-the-badge&labelColor=08090D" alt="Sécurité Mobile" /><br /><br />
-        <b>Sans Root & Traitement Local</b><br />
-        <small>Aucun privilège root requis ; contourne la censure directement sur l'appareil via tunnel local.</small>
-      </th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore-v0.4.1.apk"><img src="https://img.shields.io/badge/TÉLÉCHARGER_.APK-Universal_(Android_8.0+)-20ffa0?style=for-the-badge&labelColor=08090D" alt="Télécharger APK" /></a>
-      </td>
-      <td align="center" valign="middle">
-        <img src="https://img.shields.io/badge/SÉCURITÉ-SANS_ROOT_%E2%80%A2_ZERO_LOG-20f2ff?style=flat-square&labelColor=08090D" alt="Sans Root" />
-      </td>
-    </tr>
-  </tbody>
-</table>
+---
 
-<br />
+## 2. Téléchargements et installation (v0.4.1)
 
-### Packages macOS (Apple Silicon & Intel)
+Tous les binaires officiels sont publiés sur la page [v0.4.1 Release](https://github.com/MonarchDevLab/Anticore/releases/tag/v0.4.1).
 
-<table width="100%" align="center">
-  <thead>
-    <tr>
-      <th width="50%" align="center"><b>Apple Silicon (arm64)</b></th>
-      <th width="50%" align="center"><b>Intel Mac (x64)</b></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_arm64.pkg"><img src="https://img.shields.io/badge/INSTALLATEUR_.PKG-arm64-20ffa0?style=for-the-badge&labelColor=08090D" alt="arm64 PKG" /></a>&nbsp;
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_aarch64.dmg"><img src="https://img.shields.io/badge/IMAGE_.DMG-arm64-20f2ff?style=for-the-badge&labelColor=08090D" alt="arm64 DMG" /></a>
-      </td>
-      <td align="center">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64.pkg"><img src="https://img.shields.io/badge/INSTALLATEUR_.PKG-x64-20ffa0?style=for-the-badge&labelColor=08090D" alt="x64 PKG" /></a>&nbsp;
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64.dmg"><img src="https://img.shields.io/badge/IMAGE_.DMG-x64-20f2ff?style=for-the-badge&labelColor=08090D" alt="x64 DMG" /></a>
-      </td>
-    </tr>
-  </tbody>
-</table>
+### Windows x64
 
-#### Installation rapide macOS en une seule ligne (Terminal)
+| Paquet | Format | Taille | Usage et fonctionnalités | Téléchargement | Signature |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **Installateur NSIS** | `.exe` | `4.73 MB` | Raccourcis et mises à jour OTA signées par Minisign | [Anticore_0.4.1_x64-setup.exe](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64-setup.exe) | [`.sig`](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64-setup.exe.sig) |
+| **Autonome Portable** | `.exe` | `17.29 MB` | Exécutable unique sans installation avec pilote intégré | [Anticore.exe](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore.exe) | [`.sig`](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore.exe.sig) |
+| **MSI Entreprise** | `.msi` | `6.78 MB` | Déploiement silencieux via GPO, Microsoft Intune ou SCCM | [Anticore_0.4.1_x64_en-US.msi](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64_en-US.msi) | [`.sig`](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64_en-US.msi.sig) |
+| **Archive Portable** | `.zip` | `6.94 MB` | Extraire et lancer sans aucune écriture dans le registre | [Anticore_0.4.1_x64-portable.zip](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64-portable.zip) | Toutes les versions |
+
+### Android Universal APK (`minSdk 24` / Android 7.0+)
+
+| Paquet | Format | Taille | Architectures et moteur | Téléchargement |
+| :--- | :--- | :---: | :--- | :--- |
+| **Universal APK** | `.apk` | `47.73 MB` | `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64` · `VpnService` sans root + `hev-socks5-tunnel` (`MTU=1500`) + DoH RFC 8484 | [Anticore-v0.4.1.apk](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore-v0.4.1.apk) |
+
+### macOS 11.0+ (Apple Silicon et Intel)
+
+| Architecture | Installateur PKG | Image DMG | Archive CLI | Cible |
+| :--- | :--- | :--- | :--- | :--- |
+| **Apple Silicon (`arm64`)** | [Anticore_0.4.1_arm64.pkg](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_arm64.pkg) (`7.69 MB`, [`.sig`](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_arm64.pkg.sig)) | [Anticore_0.4.1_aarch64.dmg](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_aarch64.dmg) (`8.66 MB`) | [CLI arm64](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/anticore-cli-macos-arm64-0.4.1.tar.gz) (`0.26 MB`) | M1 / M2 / M3 / M4 |
+| **Intel (`x64`)** | [Anticore_0.4.1_x64.pkg](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64.pkg) (`7.99 MB`, [`.sig`](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64.pkg.sig)) | [Anticore_0.4.1_x64.dmg](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64.dmg) (`8.91 MB`) | [CLI x64](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/anticore-cli-macos-x64-0.4.1.tar.gz) (`0.27 MB`) | Mac x86_64 |
+
 ```bash
+# Installation rapide macOS en une commande
 curl -fsSL https://raw.githubusercontent.com/MonarchDevLab/Anticore/main/scripts/macos-quick-install.sh | bash
+```
+
+> [!IMPORTANT]
+> **macOS Gatekeeper :** macOS ajoute l'attribut de quarantaine aux `.dmg` open-source non notariés. L'installateur `.pkg` supprime automatiquement la quarantaine ; pour une image `.dmg`, utilisez `Réglages Système -> Confidentialité et sécurité -> Ouvrir quand même` ou `sudo xattr -cr /Applications/Anticore.app`.
+
+<details>
+<summary><strong>Sommes de contrôle SHA-256 v0.4.1</strong></summary>
+
+| Fichier | Taille | SHA-256 |
+| :--- | :---: | :--- |
+| `Anticore_0.4.1_x64-setup.exe` | `4.73 MB` | `A6C13E48BA09882A3F37CDD99153658A4C993BEBFB98C14992A5A8A3E622BB1F` |
+| `Anticore.exe` | `17.29 MB` | `918221CD29D0C23B5169968C8608D113DBFB725ABE6001599DA073F8FF0D7FD2` |
+| `Anticore_0.4.1_x64_en-US.msi` | `6.78 MB` | `B85762AE85EBEF9ECDC21222F514082CC22B04B19D75C1762363E96B57FFDBFC` |
+| `Anticore_0.4.1_x64-portable.zip` | `6.94 MB` | `E5BA59BF71AEA969696AEC4F6299E85CE5F1D3E1F2E783C933A044466B730D18` |
+| `Anticore-v0.4.1.apk` | `47.73 MB` | `A72A0AC533C262187E255BFE185D3E9F502D110500676E8A710BD8DC9C812D3D` |
+| `Anticore_0.4.1_arm64.pkg` | `7.69 MB` | `8D0D182C747DD79FA747A98CAFF582D0DF9F1C12B95FCDCAC5E7A3C6DC998BF5` |
+| `Anticore_0.4.1_aarch64.dmg` | `8.66 MB` | `2F0BDE6009D463FE38996F030FD195FBDE5166CFF8A56330C45D9CF5D8DF8094` |
+| `Anticore_0.4.1_x64.pkg` | `7.99 MB` | `C9051B9F9A009B269A264135BD080B67901BC08EC702AB67C48667E7FA246A4B` |
+| `Anticore_0.4.1_x64.dmg` | `8.91 MB` | `D44110315B4019061A36BD646E44266D5920BF3462B78CCCF84E1F40E6C2F949` |
+| `anticore-cli-macos-arm64-0.4.1.tar.gz` | `0.26 MB` | `14E56D62C87DBB34682123AD179EB18A0794A0EBF0E5168502685443108DE57B` |
+| `anticore-cli-macos-x64-0.4.1.tar.gz` | `0.27 MB` | `C6E534E6C15003304DD31F96BFC4C3C3682766AB2F0AD7E2F6F56D66B76F4CA4` |
+| `latest.json` | `3,117 B` | `26F22E4B7919F166D464A31EA021D53F5324800C2503FF4584D0EB639D381CE7` |
+
+</details>
+
+---
+
+## 3. Architecture et pipeline de paquets
+
+```mermaid
+flowchart TD
+    Win["Windows: WinDivert (L3/L4/L7)"] --> Classifier["Classificateur 1er paquet (decide_packet ~0.74 us)"]
+    Mac["macOS: utun + pfctl Root CLI"] --> Classifier
+    And["Android: VpnService + hev-socks5-tunnel (MTU 1500) + LanProxy"] --> Classifier
+
+    Classifier --> Exempt{"Exemption / Portée"}
+    Exempt -- ".gov.tr / .edu.tr / Banques / passthrough.txt / >1400 B" --> Direct["Passage direct"]
+    Exempt -- "all_sites Actif ou Blacklist" --> Transform{"Protocole"}
+
+    Transform -- "TLS ClientHello (TCP 443)" --> TlsSplit["Découpe 3 coupes (2 / sni-9 / sni_mid) + 8 KB PQ"]
+    Transform -- "QUIC (UDP 443)" --> QuicDrop["Rejet QUIC -> Repli TCP TLS immédiat"]
+    Transform -- "Android DNS (UDP/TCP 53)" --> DohRace["DoH RFC 8484 parallèle (1.1.1.1 / 8.8.8.8) + Cache 120 s + NOERROR"]
+
+    TlsSplit --> Dest["Serveur cible"]
+    QuicDrop --> Dest
+    DohRace --> Dest
+    TlsSplit -- "0 octet ServerHello" --> AutoBypass["Passthrough auto + FailureRingBuffer (50)"]
+    AutoBypass --> Dest
 ```
 
 ---
 
-## Tableau des sommes de contrôle SHA-256
+## 4. Capacités clés et nouveautés v0.4.1
 
-| Fichier | Taille | Somme de contrôle SHA-256 |
-|---|---|---|
-| `Anticore_0.4.1_x64-setup.exe` | 4.73 MB | `A6C13E48BA09882A3F37CDD99153658A4C993BEBFB98C14992A5A8A3E622BB1F` |
-| `Anticore.exe` | 17.29 MB | `918221CD29D0C23B5169968C8608D113DBFB725ABE6001599DA073F8FF0D7FD2` |
-| `Anticore_0.4.1_x64_en-US.msi` | 6.78 MB | `B85762AE85EBEF9ECDC21222F514082CC22B04B19D75C1762363E96B57FFDBFC` |
-| `Anticore_0.4.1_x64-portable.zip` | 6.94 MB | `E5BA59BF71AEA969696AEC4F6299E85CE5F1D3E1F2E783C933A044466B730D18` |
-| `Anticore-v0.4.1.apk` (Android) | 47.73 MB | `A72A0AC533C262187E255BFE185D3E9F502D110500676E8A710BD8DC9C812D3D` |
-| `Anticore_0.4.1_arm64.pkg` | 7.69 MB | `8D0D182C747DD79FA747A98CAFF582D0DF9F1C12B95FCDCAC5E7A3C6DC998BF5` |
-| `Anticore_0.4.1_aarch64.dmg` | 8.66 MB | `2F0BDE6009D463FE38996F030FD195FBDE5166CFF8A56330C45D9CF5D8DF8094` |
-| `Anticore_0.4.1_x64.pkg` | 7.99 MB | `C9051B9F9A009B269A264135BD080B67901BC08EC702AB67C48667E7FA246A4B` |
-| `Anticore_0.4.1_x64.dmg` | 8.91 MB | `D44110315B4019061A36BD646E44266D5920BF3462B78CCCF84E1F40E6C2F949` |
+| Sous-système | Spécification technique |
+| :--- | :--- |
+| **Découpe chirurgicale en 3 coupes** | Fragmente `ClientHello` simultanément à `2`, `sni_offset - 9` et au milieu du SNI (`15` primitives `StepDto`). |
+| **Mode Tous les sites (`all_sites`)** | Activé par défaut depuis la `v0.4.0` sur chaque flux HTTP/HTTPS ; commutable en mode liste dans les paramètres. |
+| **Noyau réseau Android v0.4.1** | Aligne `MTU=1500` entre `hevtunnel.yaml` et `VpnService.Builder`, vérifie IPv6 physique (`hasGlobalPhysicalIpv6`) et renvoie `NOERROR` vide pour `HTTPS(65)`/`AAAA(28)`. |
+| **DoH RFC 8484 et cache DNS** | Résolution DoH parallèle (`1500 ms`) sur `1.1.1.1` / `8.8.8.8` avec repli `TCP/53` et cache DNS `120 s` à réécriture de `TXID`. |
+| **Regroupement PQ et exemptions** | Regroupe les `ClientHello` Post-Quantum jusqu'à `8 KB` (`25 ms`), protège `.gov.tr`, `.edu.tr` et les banques, et alimente le `FailureRingBuffer` (`50` entrées) dans le Centre de test. |
+| **Interface et personnalisation** | `Tauri 2.0` + `React 18.3` (`1080x720`, panneau rapide `340x460`), `10` thèmes (+ Système) et `5` langues (`tr/en/ru/de/fr`). |
 
 ---
 
-## Qu'est-ce qu'Anticore ?
+## 5. Profils FAI intégrés
 
-Anticore est un logiciel open-source de contournement DPI développé en **Rust** avec une interface utilisateur moderne en **Tauri 2.0 + React 19**.
-Il manipule les paquets réseau directement dans la pile IP du système (WinDivert sous Windows, UTUN/pfctl sous macOS) pour empêcher les équipements de censure (DPI) de détecter les domaines consultés (SNI).
-
----
-
-## Fonctionnalités clés
-
-1. **Fragmentation avancée des paquets :** Découpage SNI (SNI Mid Split), manipulation d'en-têtes HTTP, octets OOB (Out-of-Band).
-2. **Défense passive contre les RST :** Neutralisation des paquets TCP RST falsifiés émis par les FAI.
-3. **Blocage QUIC (UDP 443) :** Bascule vers TLS 1.3 sur TCP pour éliminer les écrans noirs sur les flux vidéo.
-4. **Partage réseau local (LAN Share & Proxy) :** Port `10808` pour consoles (PS5, Xbox, Switch) et mobiles (iOS, Android) avec résolveur DNS de secours (Cloudflare / Google) contre l'empoisonnement DNS.
-5. **Module d'assistance intégré :** Envoi simplifié de rapports d'incident et de suggestions depuis l'application.
-6. **Support multilingue :** Français, Anglais, Turc, Russe, Allemand.
+Définis dans `engine/crates/anticore-core/src/profile.rs` : `turk_telekom` (`TTL=4`, `Fixed(2)`), `superonline` (`TTL=4`, `Fixed(2)`), `turknet` (`TTL=4`, `SniMid`), `vodafone` (`TTL=5`, `Fixed(2)`), `turkcell` (`TTL=3`, `Fixed(2)`), `kablonet` (`TTL=4`, `Fixed(2)`), `gaming` (`TTL=4`, `Fixed(2)`), `universal` (`TTL=4`, `Fixed(2)`).
 
 ---
 
-## Identité visuelle et ressources de marque
+## 6. Sécurité et suite de tests
 
-L'identité de marque d'Anticore est articulée autour d'un bouclier cybernétique tactique doté d'un cœur de réacteur quantique. L'ensemble des ressources visuelles est disponible dans le dépôt en haute résolution et au format vectoriel :
-
-<table width="100%" align="center">
-  <tr>
-    <td width="25%" align="center" bgcolor="#090E17">
-      <img src="assets/anticore-3d-logo-transparent.png" width="130" alt="Emblème 3D Anticore" /><br /><br />
-      <b>Bouclier tactique 3D (PNG)</b><br />
-      <small>Composite carbone obsidienne, titane &amp; cœur quantique (1024x1024).</small><br /><br />
-      <a href="assets/anticore-3d-logo-transparent.png"><code>anticore-3d-logo-transparent.png</code></a>
-    </td>
-    <td width="25%" align="center" bgcolor="#090E17">
-      <img src="assets/banner.png?v=0.4.1-3d" width="220" alt="Bannière Retina Anticore" /><br /><br />
-      <b>Bannière Ultra-HD Retina</b><br />
-      <small>1760x560 px, en-tête GitHub officielle optimisée pour les écrans haute densité.</small><br /><br />
-      <a href="assets/banner.png"><code>assets/banner.png</code></a>
-    </td>
-    <td width="25%" align="center" bgcolor="#090E17">
-      <img src="assets/social-preview.png" width="220" alt="Aperçu social Anticore" /><br /><br />
-      <b>Aperçu social (OpenGraph)</b><br />
-      <small>1280x640 px, carte d'aperçu pour GitHub, X (Twitter) &amp; Discord.</small><br /><br />
-      <a href="assets/social-preview.png"><code>assets/social-preview.png</code></a>
-    </td>
-    <td width="25%" align="center" bgcolor="#090E17">
-      <img src="desktop/src-tauri/icons/icon-inactive.png" width="110" alt="État inactif Anticore" /><br /><br />
-      <b>État inactif / Hors ligne</b><br />
-      <small>Cœur rouge d'alerte tactique dans la zone de notification lors de l'arrêt du moteur DPI.</small><br /><br />
-      <a href="desktop/src-tauri/icons/icon-inactive.png"><code>icon-inactive.png</code></a>
-    </td>
-  </tr>
-</table>
+- **Clé publique Minisign Ed25519 :** `dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE1QTRFREEwMDFGNDFFNTMKUldSVEh2UUJvTzJrRmE3UGFDdG81YWtnYUdYSkhFdWQxVGJ0V2VVdHFKNDJvaGZRWS90TWx3ejMK`
+- **Vérification :** `minisign -Vm Anticore_0.4.1_x64-setup.exe -p anticore.key.pub` (voir [SECURITY.md](SECURITY.md))
+- **Tests automatisés (`v0.4.1`) :** `71 passed` (`engine`, `1 ignored`) + `13 passed` (`desktop/src-tauri --lib`, `1 ignored`) + `48 passed` (`vitest`, `11` fichiers) = **`132 / 132`** validés (validation terrain sur appareil Android réel en attente).
 
 ---
 
-## Licence
+## 7. Compiler depuis les sources
 
-Sous licence open-source MIT.
-Tous les droits sont réservés à **Monolith Works**. Publication via **MonarchDevLab**.
+Prérequis : **Rust `stable`** (Edition 2021), **Node.js `22+`**, MSVC Build Tools (Windows) ou Xcode Command Line Tools (macOS).
+
+```bash
+git clone https://github.com/MonarchDevLab/Anticore.git
+cd Anticore
+cd engine && cargo test --workspace && cargo build --release --workspace
+cd ../desktop && npm ci && npm test && npm run build && npm run tauri build
+```
+
+---
+
+## 8. Questions fréquentes (FAQ)
+
+<details>
+<summary><strong>1. Anticore présente-t-il un risque de bannissement dans les jeux en ligne (Valorant, CS2, LoL) ?</strong></summary>
+
+Non. Anticore ne modifie ni les fichiers, ni la mémoire, ni les flux des serveurs de jeu ; seul le premier paquet de négociation HTTP/HTTPS est traité.
+
+</details>
+
+<details>
+<summary><strong>2. Comment utiliser Anticore sur mobile (Android) ?</strong></summary>
+
+Installez directement [Anticore-v0.4.1.apk](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore-v0.4.1.apk) sur Android 7.0+ sans accès root. L'ancien écran bureau de partage réseau / point d'accès a été retiré en `v0.4.0` ; le `LanProxy` interne sert uniquement au tunnel local Android.
+
+</details>
+
+---
+
+## 9. Propriété et licence
+
+- **Ingénierie et propriété :** **Monolith Works** (`info@monolithworks.com.tr`) · **Canal de distribution :** **MonarchDevLab**
+- **Licence :** [Licence MIT](LICENSE) · Mentions tierces : [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) · Journal : [CHANGELOG.md](CHANGELOG.md)
+- Documentation complète : [README.md (Türkçe)](README.md) · [README.en.md (English)](README.en.md)

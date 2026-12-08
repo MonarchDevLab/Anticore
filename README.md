@@ -1,244 +1,102 @@
 <div align="center">
 
 <p align="center">
-  <img src="assets/banner.png?v=0.4.1-3d" alt="ANTICORE - Zero-Loss DPI Circumvention Suite" width="100%" style="max-width: 880px;" />
+  <img src="assets/banner.png?v=0.4.1-r2" alt="Anticore - Windows, macOS ve Android DPI Atlatma Motoru" width="100%" />
 </p>
 
 # ANTICORE
 
-### Windows, macOS ve Android İçin Sıfır Hız Kayıplı Açık Kaynak DPI Aşma ve Ağ Özgürlüğü Motoru
-
-[![Sürüm](https://img.shields.io/github/v/release/MonarchDevLab/Anticore?style=for-the-badge&color=20ffa0&labelColor=08090D&logo=github)](https://github.com/MonarchDevLab/Anticore/releases/latest)
-[![İndirmeler](https://img.shields.io/github/downloads/MonarchDevLab/Anticore/total?style=for-the-badge&color=20f2ff&labelColor=08090D)](https://github.com/MonarchDevLab/Anticore/releases/latest)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Android-20f2ff?style=for-the-badge&labelColor=08090D)](https://github.com/MonarchDevLab/Anticore/releases/latest)
-[![Çekirdek](https://img.shields.io/badge/Çekirdek-WinDivert%20%2B%20macOS%20UTUN-FF2A4D?style=for-the-badge&labelColor=08090D)](https://github.com/MonarchDevLab/Anticore)
-[![Arayüz](https://img.shields.io/badge/Arayüz-Tauri%202.0%20%2B%20React%2019-FFE600?style=for-the-badge&labelColor=08090D)](https://github.com/MonarchDevLab/Anticore)
-[![Testler](https://img.shields.io/badge/Testler-72%20Geçti-20ffa0?style=for-the-badge&labelColor=08090D)](https://github.com/MonarchDevLab/Anticore)
-[![Sıfır Sızıntı](https://img.shields.io/badge/Muhafız-Sıfır%20Sızıntı%20PASS-20f2ff?style=for-the-badge&labelColor=08090D)](https://github.com/MonarchDevLab/Anticore)
-[![Doğrulama](https://img.shields.io/badge/İmza-Minisign%20Doğrulamalı-20ffa0?style=for-the-badge&labelColor=08090D)](https://github.com/MonarchDevLab/Anticore/releases/latest)
-[![Lisans](https://img.shields.io/badge/Lisans-MIT-FFFFFF?style=for-the-badge&labelColor=08090D)](LICENSE)
-
-<br />
+### Windows, macOS ve Android için Sıfır Hız Kayıplı DPI Atlatma ve Paket Manipülasyon Paketi
 
 <p align="center">
-  <a href="README.md"><img src="assets/languages/badge-tr.svg" alt="Türkçe" height="28" /></a>&nbsp;
-  <a href="README.en.md"><img src="assets/languages/badge-en.svg" alt="English" height="28" /></a>&nbsp;
-  <a href="README.ru.md"><img src="assets/languages/badge-ru.svg" alt="Русский" height="28" /></a>&nbsp;
-  <a href="README.de.md"><img src="assets/languages/badge-de.svg" alt="Deutsch" height="28" /></a>&nbsp;
-  <a href="README.fr.md"><img src="assets/languages/badge-fr.svg" alt="Français" height="28" /></a>
+  <a href="https://github.com/MonarchDevLab/Anticore/releases/latest"><img src="https://img.shields.io/github/v/release/MonarchDevLab/Anticore?style=for-the-badge&color=07090E&labelColor=0D131D&logo=github&logoColor=00F5A0" alt="Sürüm" /></a>
+  <a href="https://github.com/MonarchDevLab/Anticore/releases/latest"><img src="https://img.shields.io/github/downloads/MonarchDevLab/Anticore/total?style=for-the-badge&color=07090E&labelColor=0D131D&logo=github&logoColor=00EDFF" alt="Toplam İndirme" /></a>
+  <a href="https://github.com/MonarchDevLab/Anticore/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MonarchDevLab/Anticore/ci.yml?branch=main&style=for-the-badge&color=07090E&labelColor=0D131D&logo=githubactions&logoColor=00F5A0" alt="CI Durumu" /></a>
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Android-07090E?style=for-the-badge&labelColor=0D131D&logo=windows&logoColor=00EDFF" alt="Platform" />
+  <img src="https://img.shields.io/badge/Y%C4%B1%C4%9F%C4%B1n-Rust%202021%20%C2%B7%20Tauri%202.0%20%C2%B7%20React%2018.3-07090E?style=for-the-badge&labelColor=0D131D&logo=rust&logoColor=FF642B" alt="Teknoloji Yığını" />
+  <img src="https://img.shields.io/badge/S%C3%BCr%C3%BCc%C3%BCler-WinDivert%20%C2%B7%20utun%20%C2%B7%20VpnService-07090E?style=for-the-badge&labelColor=0D131D&logo=shield&logoColor=00EDFF" alt="Çekirdek Sürücüler" />
+  <img src="https://img.shields.io/badge/Do%C4%9Frulama-132%2F132%20Ge%C3%A7ti-07090E?style=for-the-badge&labelColor=0D131D&logo=checkmarx&logoColor=00F5A0" alt="Doğrulama" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Lisans-MIT%20%C2%B7%20Minisign-07090E?style=for-the-badge&labelColor=0D131D&logo=opensourceinitiative&logoColor=FFFFFF" alt="Lisans" /></a>
 </p>
 
-<br />
+<p align="center">
+  <strong>Cerrahi 3 Kesimli TLS Bölme, Yarışlı RFC 8484 DoH ve Yerel Öncelikli Ağ Özgürlüğü Motoru</strong><br />
+  <em>Geliştirici: Monolith Works · Dağıtım: MonarchDevLab</em>
+</p>
 
-**İnternet servis sağlayıcılarının uyguladığı derin paket inceleme (DPI) filtreleme ve kısıtlamalarına karşı geliştirilmiş; trafiği üçüncü taraf uzak sunuculara yönlendirmeden, internet hızınızı ve ping değerinizi %100 koruyarak çalışan yeni nesil yerel paket manipülasyon yazılımı.**
-
-<br />
-
-<table width="100%" align="center">
-  <tr>
-    <td width="25%" align="center">
-      <a href="#indirme-seçenekleri-v039"><img src="https://img.shields.io/badge/01-DAĞITIM_PAKETLERİ-20ffa0?style=for-the-badge&labelColor=08090D" alt="01 Dağıtım Paketleri" /></a>
-    </td>
-    <td width="25%" align="center">
-      <a href="#anticore-nedir-ve-ne-değildir"><img src="https://img.shields.io/badge/02-TEMEL_MİMARİ-20f2ff?style=for-the-badge&labelColor=08090D" alt="02 Temel Mimari" /></a>
-    </td>
-    <td width="25%" align="center">
-      <a href="#öne-çıkan-yetenekler"><img src="https://img.shields.io/badge/03-YETENEKLER-FFE600?style=for-the-badge&labelColor=08090D" alt="03 Yetenekler" /></a>
-    </td>
-    <td width="25%" align="center">
-      <a href="#nasıl-çalışır"><img src="https://img.shields.io/badge/04-ÇALIŞMA_PRENSİBİ-FF7733?style=for-the-badge&labelColor=08090D" alt="04 Çalışma Prensibi" /></a>
-    </td>
-  </tr>
-  <tr>
-    <td width="25%" align="center">
-      <a href="#türkiye-iss-uyumluluk-ve-atlatma-matrisi"><img src="https://img.shields.io/badge/05-İSS_MATRİSİ-20ffa0?style=for-the-badge&labelColor=08090D" alt="05 İSS Matrisi" /></a>
-    </td>
-    <td width="25%" align="center">
-      <a href="#kapsamlı-karşılaştırma-tablosu"><img src="https://img.shields.io/badge/06-KARŞILAŞTIRMA-20f2ff?style=for-the-badge&labelColor=08090D" alt="06 Karşılaştırma" /></a>
-    </td>
-    <td width="25%" align="center">
-      <a href="#sıkça-sorulan-sorular-sss"><img src="https://img.shields.io/badge/07-SORU_&_YANIT-FFE600?style=for-the-badge&labelColor=08090D" alt="07 Soru &amp; Yanıt" /></a>
-    </td>
-    <td width="25%" align="center">
-      <a href="README.en.md"><img src="https://img.shields.io/badge/EN-ENGLISH_DOCS-FFFFFF?style=for-the-badge&labelColor=08090D" alt="EN Documentation" /></a>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <a href="README.md"><strong>[ TR ] TÜRKÇE</strong></a> &nbsp;|&nbsp;
+  <a href="README.en.md"><strong>[ EN ] ENGLISH</strong></a> &nbsp;|&nbsp;
+  <a href="README.ru.md"><strong>[ RU ] РУССКИЙ</strong></a> &nbsp;|&nbsp;
+  <a href="README.de.md"><strong>[ DE ] DEUTSCH</strong></a> &nbsp;|&nbsp;
+  <a href="README.fr.md"><strong>[ FR ] FRANÇAIS</strong></a>
+</p>
 
 </div>
 
 ---
 
-## İndirme Seçenekleri (v0.4.1)
+## İçindekiler
 
-Tüm ikili paketler doğrudan derlenmiş, yerel geliştirici yollarından arındırılmış (Zero Leakage) ve Minisign ile doğrulanmıştır.
+- [1. Genel Bakış](#1-genel-bakış)
+- [2. Dağıtım Paketleri ve Kurulum (v0.4.1)](#2-dağıtım-paketleri-ve-kurulum-v041)
+- [3. Mimari ve Paket Akış Hattı](#3-mimari-ve-paket-akış-hattı)
+- [4. Temel Yetenekler ve v0.4.1 Yenilikleri](#4-temel-yetenekler-ve-v041-yenilikleri)
+- [5. Yerleşik ISP Profilleri](#5-yerleşik-isp-profilleri)
+- [6. Karşılaştırma Matrisi](#6-karşılaştırma-matrisi)
+- [7. Güvenlik, Doğrulama ve Test Paketi](#7-güvenlik-doğrulama-ve-test-paketi)
+- [8. Kaynak Koddan Derleme](#8-kaynak-koddan-derleme)
+- [9. Sıkça Sorulan Sorular (SSS)](#9-sıkça-sorulan-sorular-sss)
+- [10. Marka Varlıkları, Mülkiyet ve Lisans](#10-marka-varlıkları-mülkiyet-ve-lisans)
 
-<table width="100%" align="center">
-  <thead>
-    <tr>
-      <th width="33.3%" align="center">
-        <img src="https://img.shields.io/badge/01-PORTABLE_EXE-20ffa0?style=for-the-badge&labelColor=08090D" alt="Portable" /><br /><br />
-        <b>Taşınabilir / Kurulumsuz</b><br />
-        <small>USB bellek veya doğrudan klasörden çalıştırma. Yönetici haklarıyla anında çalışır; kayıt defterine dokunmaz.</small>
-      </th>
-      <th width="33.3%" align="center">
-        <img src="https://img.shields.io/badge/02-SETUP_EXE-20f2ff?style=for-the-badge&labelColor=08090D" alt="Setup EXE" /><br /><br />
-        <b>NSIS Standart Kurulum</b><br />
-        <small>Başlat menüsü kısayolu, masaüstü ikonu, otomatik güncelleme entegrasyonu ve temiz kaldırma desteği.</small>
-      </th>
-      <th width="33.3%" align="center">
-        <img src="https://img.shields.io/badge/03-MSI_ENTERPRISE-FFE600?style=for-the-badge&labelColor=08090D" alt="MSI Enterprise" /><br /><br />
-        <b>Kurumsal Dağıtım Paketi</b><br />
-        <small>Active Directory GPO, Microsoft Intune ve SCCM üzerinden sessiz (silent) toplu şirket dağıtımı.</small>
-      </th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore.exe"><img src="https://img.shields.io/badge/INDIR_.EXE-17.6_MB-20ffa0?style=for-the-badge&labelColor=08090D" alt="İndir Standalone EXE" /></a>
-      </td>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64-setup.exe"><img src="https://img.shields.io/badge/INDIR_.EXE-4.8_MB-20f2ff?style=for-the-badge&labelColor=08090D" alt="İndir Setup EXE" /></a>
-      </td>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64_en-US.msi"><img src="https://img.shields.io/badge/INDIR_.MSI-Kurumsal-FFE600?style=for-the-badge&labelColor=08090D" alt="İndir MSI" /></a>
-      </td>
-    </tr>
-    <tr>
-      <td align="center" valign="middle">
-        <img src="https://img.shields.io/badge/M%C4%B0MAR%C4%B0-x64_%E2%80%A2_SIFIR_KALINTI-20ffa0?style=flat-square&labelColor=08090D" alt="x64 Sıfır Kalıntı" />
-      </td>
-      <td align="center" valign="middle">
-        <img src="https://img.shields.io/badge/M%C4%B0MAR%C4%B0-x64_%E2%80%A2_OTOMAT%C4%B0K_OTA-20f2ff?style=flat-square&labelColor=08090D" alt="x64 Otomatik OTA" />
-      </td>
-      <td align="center" valign="middle">
-        <img src="https://img.shields.io/badge/M%C4%B0MAR%C4%B0-x64_%E2%80%A2_GPO_INTUNE-FFE600?style=flat-square&labelColor=08090D" alt="x64 GPO Intune" />
-      </td>
-    </tr>
-    <tr>
-      <td align="center" bgcolor="#161b22">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64-setup.exe"><img src="https://img.shields.io/badge/SETUP_KURULUM-Anticore__0.4.1__x64--setup.exe-20ffa0?style=flat-square&labelColor=08090D" alt="Setup" /></a>
-      </td>
-      <td align="center" bgcolor="#161b22">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore.exe"><img src="https://img.shields.io/badge/PORTABLE_EXE-Anticore.exe_(17.6_MB)-20f2ff?style=flat-square&labelColor=08090D" alt="Anticore.exe" /></a>
-      </td>
-      <td align="center" bgcolor="#161b22">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/latest"><img src="https://img.shields.io/badge/AR%C5%9E%C4%B0V-GitHub_T%C3%BCm_S%C3%BCr%C3%BCmler-FFFFFF?style=flat-square&labelColor=08090D" alt="Tüm Sürümler" /></a>
-      </td>
-    </tr>
-  </tbody>
-</table>
+---
 
-### Android Mobil Dağıtım İstasyonu (v0.4.1)
+## 1. Genel Bakış
 
-Android (API 26 / Android 8.0 ve üzeri) için yerel DNS & DPI baypas istemcisi doğrudan paketlenmiştir:
+**Anticore (`v0.4.1`)**, internet servis sağlayıcılarının (İSS) uyguladığı Derin Paket İnceleme (DPI) ve DNS zehirleme filtrelerini trafik verinizi hiçbir uzak VPN veya vekil sunucuya yönlendirmeden aşan açık kaynaklı bir masaüstü ve mobil ağ motorudur. Çekirdek motor **Rust 2021** ile derlenir; masaüstü ve Android uygulaması **Tauri 2.0**, **React 18.3**, **TypeScript 5.5** ve **Tailwind CSS 4** üzerinde çalışır.
 
-<table width="100%" align="center">
-  <thead>
-    <tr>
-      <th width="50%" align="center">
-        <img src="https://img.shields.io/badge/01-ANDROID_APK-20ffa0?style=for-the-badge&labelColor=08090D" alt="Android APK" /><br /><br />
-        <b>Evrensel Kurulum Paketi (Universal APK)</b><br />
-        <small>ARM64 (aarch64), ARMv7 ve x86_64 mimarilerini kapsayan bağımsız doğrudan kurulum paketi.</small>
-      </th>
-      <th width="50%" align="center">
-        <img src="https://img.shields.io/badge/02-MOB%C4%B0L_G%C3%9CVENL%C4%B0K-20f2ff?style=for-the-badge&labelColor=08090D" alt="Mobil Güvenlik" /><br /><br />
-        <b>Sıfır İzin & Yerel İşleme</b><br />
-        <small>Kök (Root) yetkisi gerektirmez; şifreli yerel tünel üzerinden operatör sansürünü doğrudan cihazda aşar.</small>
-      </th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore-v0.4.1.apk"><img src="https://img.shields.io/badge/%C4%B0ND%C4%B0R_.APK-Universal_(Android_8.0+)-20ffa0?style=for-the-badge&labelColor=08090D" alt="İndir APK" /></a>
-      </td>
-      <td align="center" valign="middle">
-        <img src="https://img.shields.io/badge/G%C3%9CVENL%C4%B0K-ROOTSUZ_%E2%80%A2_ZERO_LOG-20f2ff?style=flat-square&labelColor=08090D" alt="Rootsuz" />
-      </td>
-    </tr>
-  </tbody>
-</table>
+1. **Sıfır Hız ve Ping Kaybı:** Her TCP bağlantısının yalnızca ilk uygulama katmanı paketi (TLS `ClientHello` veya HTTP `GET` başlığı) incelenir. `decide_packet` karar yolu yaklaşık `0,74 µs` içinde tamamlanır; `1400` bayt üzerindeki dosya transferi ve medya akışı paketleri doğrudan çekirdekten geçer.
+2. **Cerrahi 3 Kesimli TLS Bölme ve Post-Quantum Uyumluluğu:** İleri yönlü profillerde TLS `ClientHello` kaydı `2`, `sni_offset - 9` ve SNI ortası noktalarından eş zamanlı olarak 4 segmente bölünür. Android tünel proxy katmanı `8 KB` (`25 ms`) boyutuna kadar parçalanmış Post-Quantum el sıkışmalarını birleştirip yeniden böler.
+3. **Tüm Siteler Modu ve Akıllı Muafiyet (`v0.4.0` / `v0.4.1`):** Varsayılan açık `all_sites` ayarı manuel liste gerektirmeden tüm HTTP/HTTPS bağlantılarının ilk paketine uygulanır (isteğe bağlı olarak yalnızca liste moduna alınabilir). `.gov.tr`, `.edu.tr`, yerli bankalar ve ödeme altyapıları yerleşik olarak muaf tutulur; bölünmüş el sıkışması yanıt almadan düşen hedefler çalışma zamanında otomatik passthrough listesine alınır.
+4. **Yerel Öncelikli Çapraz Platform Mimarisi:** Windows'ta `WinDivert`, macOS'ta izole root CLI motoru (`utun` + `pfctl`) ve Android'de rootsuz `VpnService` + `hev-socks5-tunnel` (`MTU=1500`) + yerel `LanProxy` SOCKS5/DoH köprüsü ile tek Rust çekirdeğini paylaşır.
 
-### macOS Dağıtım İstasyonu (v0.4.1)
+> **Yerel İşleme ve Sıfır Sızıntı Güvencesi:** Anticore trafik içeriğinizi uzak sunuculara tünellemez. İkili dağıtım paketleri GitHub Actions üzerinde deterministik biçimde derlenir; doğrudan uygulama içi güncellemeler gömülü **Minisign Ed25519** açık anahtarıyla doğrulanır.
 
-macOS (11.0 Big Sur ve üzeri) için yerel `utun` + `pfctl` çekirdek motoru ve üst menü çubuğu Hızlı Panel (`quick-panel`) paketleri mimarilerine göre ayrıştırılmıştır:
+---
 
-> [!TIP]
-> **Hangi Paketi İndirmeliyim? (Apple Silicon mu, Intel mi?)**
-> 1. Sol üst köşedeki **Apple () Menüsü** > **Bu Mac Hakkında (About This Mac)** seçeneğine tıklayın.
-> 2. Açılan pencerede:
->    - **Çip (Chip):** `Apple M1`, `M2`, `M3`, `M4` veya daha yenisi yazıyorsa &rarr; **Apple Silicon (ARM64)** paketini indirin.
->    - **İşlemci (Processor):** `Intel Core i5`, `i7`, `i9` veya `Intel Xeon` yazıyorsa &rarr; **Intel (x64)** paketini indirin.
+## 2. Dağıtım Paketleri ve Kurulum (v0.4.1)
 
-<table width="100%" align="center">
-  <thead>
-    <tr>
-      <th width="50%" align="center">
-        <img src="https://img.shields.io/badge/APPLE_SILICON-M1_%2F_M2_%2F_M3_%2F_M4-20ffa0?style=for-the-badge&labelColor=08090D" alt="Apple Silicon" /><br /><br />
-        <b>Apple Silicon (arm64 / aarch64)</b><br />
-        <small>Tüm M-serisi Mac'ler için yerel ARM64 derlemesi. Maksimum enerji verimliliği ve donanım hızlandırmalı paket işleme.</small>
-      </th>
-      <th width="50%" align="center">
-        <img src="https://img.shields.io/badge/INTEL_MAC-x86__64-20f2ff?style=for-the-badge&labelColor=08090D" alt="Intel Mac" /><br /><br />
-        <b>Intel Tabanlı Mac (x86_64)</b><br />
-        <small>Intel Core işlemcili Mac modelleri için optimize edilmiş 64-bit saf x64 ikili paketi.</small>
-      </th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_arm64.pkg"><img src="https://img.shields.io/badge/%C4%B0ND%C4%B0R_.PKG-ARM64_(Installer)-20ffa0?style=for-the-badge&labelColor=08090D" alt="İndir PKG ARM64" /></a>
-      </td>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64.pkg"><img src="https://img.shields.io/badge/%C4%B0ND%C4%B0R_.PKG-x64_(Installer)-20f2ff?style=for-the-badge&labelColor=08090D" alt="İndir PKG Intel x64" /></a>
-      </td>
-    </tr>
-    <tr>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_aarch64.dmg"><img src="https://img.shields.io/badge/%C4%B0ND%C4%B0R_.DMG-ARM64_(Disk_Image)-20ffa0?style=flat-square&labelColor=08090D" alt="İndir DMG ARM64" /></a>
-      </td>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64.dmg"><img src="https://img.shields.io/badge/%C4%B0ND%C4%B0R_.DMG-x64_(Disk_Image)-20f2ff?style=flat-square&labelColor=08090D" alt="İndir DMG Intel x64" /></a>
-      </td>
-    </tr>
-    <tr>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_aarch64.app.tar.gz"><img src="https://img.shields.io/badge/STANDALONE_.APP-Anticore__aarch64.app.tar.gz-20ffa0?style=flat-square&labelColor=08090D" alt="App ARM64" /></a>
-      </td>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_x64.app.tar.gz"><img src="https://img.shields.io/badge/STANDALONE_.APP-Anticore__x64.app.tar.gz-20f2ff?style=flat-square&labelColor=08090D" alt="App x64" /></a>
-      </td>
-    </tr>
-    <tr>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/anticore-cli-macos-arm64-0.4.1.tar.gz"><img src="https://img.shields.io/badge/CLI_&_DAEMON-anticore--cli--arm64.tar.gz-FFE600?style=flat-square&labelColor=08090D" alt="CLI ARM64" /></a>
-      </td>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/anticore-cli-macos-x64-0.4.1.tar.gz"><img src="https://img.shields.io/badge/CLI_&_DAEMON-anticore--cli--x64.tar.gz-FFE600?style=flat-square&labelColor=08090D" alt="CLI x64" /></a>
-      </td>
-    </tr>
-    <tr>
-      <td align="center" bgcolor="#161b22" colspan="2">
-        <code>sudo ./scripts/macos-install-daemon.sh</code> &nbsp;|&nbsp; <code>./scripts/macos-package.sh [arm64|x64|all]</code>
-      </td>
-    </tr>
-  </tbody>
-</table>
+Tüm resmi kurulum paketleri [v0.4.1 Release](https://github.com/MonarchDevLab/Anticore/releases/tag/v0.4.1) sayfasında yayınlanmaktadır.
 
-#### macOS Terminal ile Hızlı Kurulum Seçenekleri (Kod ile Yükleme)
+### Windows x64 Paketleri
 
-##### Yöntem 1 — Tek Satırda Otomatik Kurulum (Önerilen)
-Terminal uygulamasını açıp aşağıdaki komutu yapıştırın. Sistem mimarinizi otomatik algılar, doğru paketi çeker, karantinayı kaldırır ve uygulamayı başlatır:
+| Paket | Tür | Boyut | Mimari ve Özellik | İndirme | İmza |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **NSIS Kurulum** | `.exe` | `4.73 MB` | Başlat menüsü, masaüstü kısayolu, OTA güncelleyici | [Anticore_0.4.1_x64-setup.exe](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64-setup.exe) | [`.sig`](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64-setup.exe.sig) |
+| **Bağımsız Taşınabilir** | `.exe` | `17.29 MB` | Kurulumsuz tek çalıştırılabilir GUI ikilisi (gömülü sürücü) | [Anticore.exe](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore.exe) | [`.sig`](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore.exe.sig) |
+| **Kurumsal MSI** | `.msi` | `6.78 MB` | Active Directory GPO, Intune ve SCCM sessiz dağıtımı | [Anticore_0.4.1_x64_en-US.msi](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64_en-US.msi) | [`.sig`](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64_en-US.msi.sig) |
+| **Taşınabilir Arşiv** | `.zip` | `6.94 MB` | Çıkar ve çalıştır zip paketi (kayıt defterine dokunmaz) | [Anticore_0.4.1_x64-portable.zip](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64-portable.zip) | Tüm Sürümler |
+
+### Android Evrensel Paket (`minSdk 24` / Android 7.0+)
+
+| Paket | Tür | Boyut | Desteklenen Mimariler ve Çekirdek | İndirme |
+| :--- | :--- | :---: | :--- | :--- |
+| **Universal APK** | `.apk` | `47.73 MB` | `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64` · Rootsuz `VpnService` + `hev-socks5-tunnel` (`MTU=1500`) + RFC 8484 DoH | [Anticore-v0.4.1.apk](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore-v0.4.1.apk) |
+
+### macOS 11.0+ Dağıtım Paketleri (Apple Silicon ve Intel)
+
+| Mimari | PKG Kurulum | DMG Disk Kalıbı | CLI Arşivi | Not |
+| :--- | :--- | :--- | :--- | :--- |
+| **Apple Silicon (`arm64`)** | [Anticore_0.4.1_arm64.pkg](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_arm64.pkg) (`7.69 MB`, [`.sig`](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_arm64.pkg.sig)) | [Anticore_0.4.1_aarch64.dmg](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_aarch64.dmg) (`8.66 MB`) | [CLI arm64](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/anticore-cli-macos-arm64-0.4.1.tar.gz) (`0.26 MB`) | M1 / M2 / M3 / M4 |
+| **Intel (`x64`)** | [Anticore_0.4.1_x64.pkg](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64.pkg) (`7.99 MB`, [`.sig`](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64.pkg.sig)) | [Anticore_0.4.1_x64.dmg](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64.dmg) (`8.91 MB`) | [CLI x64](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/anticore-cli-macos-x64-0.4.1.tar.gz) (`0.27 MB`) | x86_64 Mac |
+
+**macOS Tek Satır Otomatik Kurulum:**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/MonarchDevLab/Anticore/main/scripts/macos-quick-install.sh | bash
 ```
 
-##### Yöntem 2 — Doğrudan PKG Installer Komutları
-Paketi Terminal üzerinden doğrudan indirip macOS yerel yükleyicisiyle kurmak için:
+**macOS Doğrudan `.pkg` Kurulumu:**
 
 ```bash
 # Apple Silicon Mac (M1 / M2 / M3 / M4)
@@ -249,839 +107,260 @@ curl -LO https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anti
 ```
 
 > [!IMPORTANT]
-> **macOS "Hasar Görmüş Olduğu İçin Çöpe Taşıyın" Uyarısı Neden Çıkar ve Nasıl Aşılır?**
-> Apple, ticari geliştirici sertifikası ($99/yıl) içermeyen tüm açık kaynak DMG ve uygulamalara `com.apple.quarantine` etiketi koyar ve kullanıcıları lisanslı mağazaya yönlendirmek amacıyla yanıltıcı olarak "hasar görmüş" uyarısı verir. Dosya fiziksel olarak kesinlikle hasarlı değildir.
-> 
-> - **Çözüm A (Önerilen — .pkg Kullanımı):** Yukarıdaki **`.pkg`** paketini indirin veya Terminal komutunu çalıştırın. `.pkg` yükleyicisi karantinayı arka planda otomatik temizler.
-> - **Çözüm B (Sistem Ayarları — Terminalsiz):** DMG'den uygulamayı açmaya çalıştıktan sonra `Sistem Ayarları` > `Gizlilik ve Güvenlik` bölümüne gidin. Sayfanın altındaki `"Anticore" engellendi` uyarısının yanındaki **[Yine de Aç] (Open Anyway)** butonuna tıklayın.
-> - **Çözüm C (Terminal ile Karantina Temizliği):**
->   ```bash
->   sudo xattr -cr /Applications/Anticore.app
->   ```
+> **macOS Gatekeeper "Hasar Görmüş" Uyarısı:** Apple Developer imzası içermeyen açık kaynak `.dmg` kalıplarında macOS `com.apple.quarantine` özniteliği ekler. Önerilen yol olan **`.pkg`** kurulumu karantinayı temizler; DMG kullanıyorsanız `Sistem Ayarları -> Gizlilik ve Güvenlik -> Yine de Aç` yolunu kullanın veya `sudo xattr -cr /Applications/Anticore.app` komutunu çalıştırın.
 
 > [!NOTE]
-> **macOS Ağ Yönlendirme ve Yönetici (Root) Yetkisi:**
-> macOS işletim sistemi yapısı gereği, ağ paketlerinin filtrelenmesi ve yerel tünel yönlendirmesi (`utun` arayüzü ve `pfctl` kuralları) yönetici (`root`) yetkisi gerektirir. Uygulama standart kullanıcı olarak açıldığında beliren **"Kalıcı Yönetici İzni Ver"** butonuna basarak Touch ID / şifrenizle tek tıkla onay verebilir (parolasız sudoers yapılandırılır) veya Terminal üzerinden arka plan motorunu doğrudan `sudo /Applications/Anticore.app/Contents/MacOS/anticore-cli run &` komutuyla çalıştırabilirsiniz.
+> **macOS Ağ Yetkisi:** `utun` arayüzü ve `pfctl` yönlendirme kuralları `root` yetkisi gerektirir. Tauri arayüzü yetkisiz süreçte çalışır; uygulama içi "Kalıcı Yönetici İzni Ver" seçeneği ile `/etc/sudoers.d/anticore` tanımlanabilir veya CLI motoru `sudo /Applications/Anticore.app/Contents/MacOS/anticore-cli run` ile başlatılabilir.
 
 <details>
-<summary><b>SHA-256 Sağlama Toplamları & Paket Doğrulama (Genişletmek İçin Tıklayın)</b></summary>
-<br />
+<summary><strong>v0.4.1 SHA-256 Sağlama Toplamları ve Doğrulama Komutları</strong></summary>
 
-| Paket Dosyası | Boyut | SHA-256 Özeti |
-|---|:---:|---|
-| `Anticore_0.4.1_x64-setup.exe` | 4.73 MB | `A6C13E48BA09882A3F37CDD99153658A4C993BEBFB98C14992A5A8A3E622BB1F` |
-| `Anticore.exe` / `anticore-desktop.exe` (Bağımsız GUI) | 17.29 MB | `918221CD29D0C23B5169968C8608D113DBFB725ABE6001599DA073F8FF0D7FD2` |
-| `Anticore_0.4.1_x64_en-US.msi` | 6.78 MB | `B85762AE85EBEF9ECDC21222F514082CC22B04B19D75C1762363E96B57FFDBFC` |
-| `Anticore_0.4.1_x64-portable.zip` | 6.94 MB | `E5BA59BF71AEA969696AEC4F6299E85CE5F1D3E1F2E783C933A044466B730D18` |
-| `Anticore-v0.4.1.apk` (Android Evrensel) | 47.73 MB | `A72A0AC533C262187E255BFE185D3E9F502D110500676E8A710BD8DC9C812D3D` |
-| `Anticore_0.4.1_arm64.pkg` | 7.69 MB | `8D0D182C747DD79FA747A98CAFF582D0DF9F1C12B95FCDCAC5E7A3C6DC998BF5` |
-| `Anticore_0.4.1_aarch64.dmg` | 8.66 MB | `2F0BDE6009D463FE38996F030FD195FBDE5166CFF8A56330C45D9CF5D8DF8094` |
-| `Anticore_0.4.1_x64.pkg` | 7.99 MB | `C9051B9F9A009B269A264135BD080B67901BC08EC702AB67C48667E7FA246A4B` |
-| `Anticore_0.4.1_x64.dmg` | 8.91 MB | `D44110315B4019061A36BD646E44266D5920BF3462B78CCCF84E1F40E6C2F949` |
+| Dosya | Boyut | SHA-256 Özeti |
+| :--- | :---: | :--- |
+| `Anticore_0.4.1_x64-setup.exe` | `4.73 MB` | `A6C13E48BA09882A3F37CDD99153658A4C993BEBFB98C14992A5A8A3E622BB1F` |
+| `Anticore.exe` | `17.29 MB` | `918221CD29D0C23B5169968C8608D113DBFB725ABE6001599DA073F8FF0D7FD2` |
+| `Anticore_0.4.1_x64_en-US.msi` | `6.78 MB` | `B85762AE85EBEF9ECDC21222F514082CC22B04B19D75C1762363E96B57FFDBFC` |
+| `Anticore_0.4.1_x64-portable.zip` | `6.94 MB` | `E5BA59BF71AEA969696AEC4F6299E85CE5F1D3E1F2E783C933A044466B730D18` |
+| `Anticore-v0.4.1.apk` | `47.73 MB` | `A72A0AC533C262187E255BFE185D3E9F502D110500676E8A710BD8DC9C812D3D` |
+| `Anticore_0.4.1_arm64.pkg` | `7.69 MB` | `8D0D182C747DD79FA747A98CAFF582D0DF9F1C12B95FCDCAC5E7A3C6DC998BF5` |
+| `Anticore_0.4.1_aarch64.dmg` | `8.66 MB` | `2F0BDE6009D463FE38996F030FD195FBDE5166CFF8A56330C45D9CF5D8DF8094` |
+| `Anticore_0.4.1_x64.pkg` | `7.99 MB` | `C9051B9F9A009B269A264135BD080B67901BC08EC702AB67C48667E7FA246A4B` |
+| `Anticore_0.4.1_x64.dmg` | `8.91 MB` | `D44110315B4019061A36BD646E44266D5920BF3462B78CCCF84E1F40E6C2F949` |
+| `anticore-cli-macos-arm64-0.4.1.tar.gz` | `0.26 MB` | `14E56D62C87DBB34682123AD179EB18A0794A0EBF0E5168502685443108DE57B` |
+| `anticore-cli-macos-x64-0.4.1.tar.gz` | `0.27 MB` | `C6E534E6C15003304DD31F96BFC4C3C3682766AB2F0AD7E2F6F56D66B76F4CA4` |
+| `latest.json` | `3,117 B` | `26F22E4B7919F166D464A31EA021D53F5324800C2503FF4584D0EB639D381CE7` |
 
 ```powershell
-# İndirdiğiniz paketi PowerShell ile doğrulamak için:
+# Windows PowerShell SHA-256 kontrolü
 Get-FileHash .\Anticore_0.4.1_x64-setup.exe -Algorithm SHA256
 ```
+
+```bash
+# macOS / Linux SHA-256 kontrolü
+shasum -a 256 Anticore_0.4.1_arm64.pkg
+```
+
 </details>
 
-> [!IMPORTANT]
-> **Teknik Zorunluluk — Yönetici ve Root İzni (Administrator / Root Privilege):**
-> - **Windows:** Ağ kartından geçen ham paketleri çekirdek katmanında yakalamak için `WinDivert` sürücüsü kullanılır. Bu nedenle uygulamanın **Yönetici Olarak Çalıştırılması** gereklidir. Standart kullanıcı olarak başlatıldığında Anticore sizi uyarır ve tek tıkla yetkili modda yeniden başlar.
-> - **macOS:** Paketleri kullanıcı alanında yakalamak ve yönlendirmek için `utun` BSD arayüzü ve `pfctl` paket filtresi kullanılır. Bu sistem arabirimleri `root` (sudo) yetkisi gerektirir. CLI motoru veya LaunchDaemon arka plan servisi `sudo` ile başlatılmalıdır.
-
 ---
 
-## Anticore Nedir ve Ne Değildir?
-
-Discord kapatıldığında, Roblox engellendiğinde veya bilgiye erişim kısıtlandığında kullanıcıların başvurduğu klasik çözüm VPN tünelleridir. Ancak VPN protokolleri modern internet kullanımını aksatır:
-
-<table width="100%" align="center">
-  <thead>
-    <tr>
-      <th width="50%" align="center">
-        <img src="https://img.shields.io/badge/GELENEKSEL-VPN_T%C3%9CNELLEME-ff4444?style=for-the-badge&labelColor=08090D" alt="VPN" /><br /><br />
-        <b>Geleneksel VPN Tünelleme</b><br />
-        <sub>Dolaylı &bull; Yavaş &bull; Veri Güvenliği Riskli</sub>
-      </th>
-      <th width="50%" align="center">
-        <img src="https://img.shields.io/badge/ANTICORE-CERRAH%C4%B0_DPI_BYPASS-20ffa0?style=for-the-badge&labelColor=08090D" alt="Anticore" /><br /><br />
-        <b>Anticore Cerrahi DPI Bypass</b><br />
-        <sub>Doğrudan &bull; Tam Hat Hızı &bull; Sıfır Gecikme</sub>
-      </th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td width="50%" align="center" bgcolor="#0b0e14">
-        <br />
-        <img src="https://img.shields.io/badge/01_%C4%B0STEMC%C4%B0-Yerel_PC_(Windows)-161b22?style=flat-square" alt="PC" /><br />
-        &darr; <sub><i>Şifreli Tünel Kapsülleme (Tüm Trafik)</i></sub><br />
-        <img src="https://img.shields.io/badge/02_ARA_SUNUCU-Yurtd%C4%B1%C5%9F%C4%B1_VPN_D%C3%BC%C4%9F%C3%BCm%C3%BC-ff4444?style=flat-square&labelColor=08090D" alt="VPN Node" /><br />
-        &darr; <sub><i>Uzak Çıkış & Ağ Darboğazı (+150ms)</i></sub><br />
-        <img src="https://img.shields.io/badge/03_VARI%C5%9E-Hedef_Servis_/_Oyun-30363D?style=flat-square" alt="Hedef" />
-        <br /><br />
-      </td>
-      <td width="50%" align="center" bgcolor="#0b0e14">
-        <br />
-        <img src="https://img.shields.io/badge/01_%C4%B0STEMC%C4%B0-Yerel_PC_(Windows)-161b22?style=flat-square" alt="PC" /><br />
-        &darr; <sub><i>Yalnızca İlk TLS ClientHello Parçalanır</i></sub><br />
-        <img src="https://img.shields.io/badge/02_DPI_ATLATMA-%C4%B0SS_Sans%C3%BCr%C3%BC_Etkisiz-20ffa0?style=flat-square&labelColor=08090D" alt="Bypass" /><br />
-        &darr; <sub><i>Doğrudan Kendi Fiber Santraliniz (0ms)</i></sub><br />
-        <img src="https://img.shields.io/badge/03_VARI%C5%9E-Hedef_Servis_/_Oyun-20f2ff?style=flat-square&labelColor=08090D" alt="Hedef" />
-        <br /><br />
-      </td>
-    </tr>
-    <tr>
-      <td>
-        &bull; <b>Hat Hızı:</b>
-        <img src="https://img.shields.io/badge/H%C4%B1z-%2550--%2580_D%C3%BC%C5%9F%C3%BC%C5%9F-ff4444?style=flat-square" alt="Hız Düşüşü" align="right" />
-      </td>
-      <td>
-        &bull; <b>Hat Hızı:</b>
-        <img src="https://img.shields.io/badge/H%C4%B1z-%25100_Tam_Hat-20ffa0?style=flat-square&labelColor=08090D" alt="Tam Hat" align="right" />
-      </td>
-    </tr>
-    <tr>
-      <td>
-        &bull; <b>Oyun Gecikmesi:</b>
-        <img src="https://img.shields.io/badge/Ping-+100~250_ms-ff7733?style=flat-square" alt="Ping Artışı" align="right" />
-      </td>
-      <td>
-        &bull; <b>Oyun Gecikmesi:</b>
-        <img src="https://img.shields.io/badge/Ping-0_ms_Art%C4%B1%C5%9F-20f2ff?style=flat-square&labelColor=08090D" alt="Sıfır Ping" align="right" />
-      </td>
-    </tr>
-    <tr>
-      <td>
-        &bull; <b>Veri Rotası:</b>
-        <img src="https://img.shields.io/badge/Trafik-Yabanc%C4%B1_Sunucu-red?style=flat-square" alt="Yabancı Sunucu" align="right" />
-      </td>
-      <td>
-        &bull; <b>Veri Rotası:</b>
-        <img src="https://img.shields.io/badge/Trafik-Do%C4%9Frudan_Kendi_Hatt%C4%B1n%C4%B1z-20ffa0?style=flat-square&labelColor=08090D" alt="Doğrudan" align="right" />
-      </td>
-    </tr>
-    <tr>
-      <td>
-        &bull; <b>Banka / e-Devlet:</b>
-        <img src="https://img.shields.io/badge/IP-Yurtd%C4%B1%C5%9F%C4%B1_Blokeli-grey?style=flat-square" alt="Banka Engeli" align="right" />
-      </td>
-      <td>
-        &bull; <b>Banka / e-Devlet:</b>
-        <img src="https://img.shields.io/badge/IP-Orijinal_TR_IP-20f2ff?style=flat-square&labelColor=08090D" alt="TR IP" align="right" />
-      </td>
-    </tr>
-    <tr>
-      <td>
-        &bull; <b>Maliyet:</b>
-        <img src="https://img.shields.io/badge/Model-Ayl%C4%B1k_Abonelik-lightgrey?style=flat-square" alt="Abonelik" align="right" />
-      </td>
-      <td>
-        &bull; <b>Maliyet:</b>
-        <img src="https://img.shields.io/badge/Lisans-%C3%9Ccretsiz_&_A%C3%A7%C4%B1k_Kaynak-FFE600?style=flat-square&labelColor=08090D" alt="Açık Kaynak" align="right" />
-      </td>
-    </tr>
-  </tbody>
-</table>
-
-### Anticore'un Temel Farkları
-- **Tünelleme Yok:** Trafiğinizi asla üçüncü taraf bir ara sunucuya veya yurt dışı IP adresine yönlendirmez.
-- **Sıfır Hız Kaybı:** Yalnızca engelli hedefe yönelik ilk bağlantı el sıkışmasını (**TLS ClientHello SNI**) manipüle eder. Bağlantı kurulduğu andan itibaren dosya indirme, oyun paketleri ve video akışı doğrudan kendi internet servis sağlayıcınız üzerinden akar. **1000 Mbps bağlantınız varsa, 1000 Mbps almaya devam edersiniz.**
-- **Oyunlarda 0 ms Ping Artışı:** Doğrudan santral çıkışınızı kullandığı için oyun sunucularına olan gecikme değeriniz 1 milisaniye dahi yükselmez.
-- **Banka ve e-Devlet Uyumlu:** Gerçek Türkiye IP adresiniz değişmediği için bankacılık uygulamaları, e-Devlet veya yerli yayın platformları güvenlik doğrulaması istemez ya da hesabınızı kilitlemez.
-
----
-
-## Öne Çıkan Yetenekler
-
-<table width="100%" align="center">
-  <!-- ROW 1 HEADERS -->
-  <tr>
-    <th width="50%" align="left" valign="top">
-      <img src="https://img.shields.io/badge/01-ÇEKİRDEK_MOTOR-20ffa0?style=flat-square&labelColor=08090D" alt="01 Çekirdek Motor" /><br />
-      <h3>Cerrahi Paket Manipülasyonu</h3>
-      <sub>Kernel düzeyinde WinDivert sürücüsü ile ISS DPI filtrelemelerini aşma.</sub>
-    </th>
-    <th width="50%" align="left" valign="top">
-      <img src="https://img.shields.io/badge/02-GÖRSEL_TELEMETRİ-20f2ff?style=flat-square&labelColor=08090D" alt="02 Görsel Telemetri" /><br />
-      <h3>3D İzometrik Telemetri &amp; Reaktör</h3>
-      <sub>Donanım hızlandırmalı Canvas mimarisiyle saniyede 60 FPS canlı ağ izleme.</sub>
-    </th>
-  </tr>
-  <!-- ROW 1 CONTENT -->
-  <tr>
-    <td width="50%" valign="top">
-      &bull; <b>SNI Parçalama:</b> TLS ClientHello paketlerini mikroskobik TCP segmentlerine bölerek DPI kutularının paketleri birleştirmesini engeller.<br /><br />
-      &bull; <b>TTL=4 Sahte Paket:</b> Filtreleme donanımını doyuma ulaştırıp gerçek veri akışını gizleyen düşük ömürlü paket enjeksiyonu.<br /><br />
-      &bull; <b>RST Düşürme &amp; QUIC:</b> ISS kaynaklı sahte TCP RST bağlantı koparma paketlerini sessizce filtreler ve UDP akışını korur.
-    </td>
-    <td width="50%" valign="top">
-      &bull; <b>ActivityChart3D:</b> Ağ verimi ve PPS (paket/sn) akışını donanım hızlandırmalı dinamik izometrik derinlikle çizer.<br /><br />
-      &bull; <b>Canlı Reaktör Küresi:</b> Çift uydulu, 140 derinlik parçacıklı jiroskopik küre ile çekirdek durumunu görselleştirir.<br /><br />
-      &bull; <b>Pro Matrix Konsolu:</b> Mikrosaniye hassasiyetinde hata telemetrisi, soket olayları ve canlı terminal teşhis logları.
-    </td>
-  </tr>
-
-  <!-- ROW 2 HEADERS -->
-  <tr>
-    <th width="50%" align="left" valign="top">
-      <img src="https://img.shields.io/badge/03-AĞ_GEÇİDİ-FFE600?style=flat-square&labelColor=08090D" alt="03 Ağ Geçidi" /><br />
-      <h3>Yerel Ağ (LAN) Cihaz Paylaşımı</h3>
-      <sub>Bilgisayarınızı tüm ev ve ofis için merkezi yerel DPI ağ geçidine çevirin.</sub>
-    </th>
-    <th width="50%" align="left" valign="top">
-      <img src="https://img.shields.io/badge/04-SİSTEM_ONARIMI-FF7733?style=flat-square&labelColor=08090D" alt="04 Sistem Onarımı" /><br />
-      <h3>Winsock &amp; Ağ Yığını Onarımı</h3>
-      <sub>Çöken ağ adaptörleri ve kilitlenen Discord güncellemeleri için cerrahi ilk yardım.</sub>
-    </th>
-  </tr>
-  <!-- ROW 2 CONTENT -->
-  <tr>
-    <td width="50%" valign="top">
-      &bull; <b>SOCKS5 / HTTP Proxy:</b> Mobil cihazlar, tabletler ve akıllı TV'ler için yerel ağda <code>0.0.0.0:10808</code> vekil sunucu servisi.<br /><br />
-      &bull; <b>Şeffaf Hotspot Transit:</b> Windows Mobil Etkin Noktası üzerinden bağlı tüm cihazlara ek ayar gerektirmeden tam koruma.<br /><br />
-      &bull; <b>PAC Otomasyonu:</b> Yalnızca hedeflenen alan adlarını yönlendiren dinamik Proxy Auto-Config desteği ile optimum hat kullanımı.
-    </td>
-    <td width="50%" valign="top">
-      &bull; <b>Tek Tıkla Sıfırlama:</b> Bozulan ağ yığınını <code>netsh winsock reset</code> ve <code>netsh int ip reset</code> ile anında onarma.<br /><br />
-      &bull; <b>DNS Önbellek Boşaltma:</b> <code>ipconfig /flushdns</code>, <code>/release</code> ve <code>/renew</code> komutlarıyla DNS zehirlenmesini temizleme.<br /><br />
-      &bull; <b>Güvenli DoH Aktivasyonu:</b> Cloudflare 1.1.1.1 veya Google 8.8.8.8 şifreli DNS motoruyla doğrudan güvenli çözümleme.
-    </td>
-  </tr>
-
-  <!-- ROW 3 HEADERS -->
-  <tr>
-    <th width="50%" align="left" valign="top">
-      <img src="https://img.shields.io/badge/05-BELLEK_YÖNETİMİ-20ffa0?style=flat-square&labelColor=08090D" alt="05 Bellek Yönetimi" /><br />
-      <h3>Dinamik Bellek Kara Listesi</h3>
-      <sub>Motoru yeniden başlatmadan anında güncellenen eşzamanlı bellek mimarisi.</sub>
-    </th>
-    <th width="50%" align="left" valign="top">
-      <img src="https://img.shields.io/badge/06-GELECEK_UYUMU-20f2ff?style=flat-square&labelColor=08090D" alt="06 Gelecek Uyumu" /><br />
-      <h3>Post-Quantum Kyber &amp; Modern TLS</h3>
-      <sub>En yeni nesil şifreleme standartları ve devasa paket yapılarıyla tam uyumluluk.</sub>
-    </th>
-  </tr>
-  <!-- ROW 3 CONTENT -->
-  <tr>
-    <td width="50%" valign="top">
-      &bull; <b>Canlı Senkronizasyon:</b> <code>Arc&lt;RwLock&lt;Blacklist&gt;&gt;</code> mimarisiyle motor durdurulmadan sıfır kesintiyle alan adı yönetimi.<br /><br />
-      &bull; <b>Kategori Filtre Hapları:</b> TR Mega, Oyun, Medya ve Sosyal kategorilerine göre tek tıkla anında filtreleme.<br /><br />
-      &bull; <b>Yedekli Topluluk Aynası:</b> Zapret Türkiye hostlist aynası ve yerleşik çevrimdışı yedek veritabanı desteği.
-    </td>
-    <td width="50%" valign="top">
-      &bull; <b>Kyber / ML-KEM 768 &amp; ECH:</b> Chrome/Firefox 1500+ baytlık kuantum sonrası el sıkışma paketlerini kusursuz işler.<br /><br />
-      &bull; <b>Sentetik Test Sondaları:</b> Modern tarayıcı uzantılarıyla birebir uyumlu testlerle sıfır sahte negatif sonuç garantisi.<br /><br />
-      &bull; <b>Kriptografik Güvenlik:</b> TLS bütünlüğünü bozmadan yalnızca hedefli SNI segmentasyonu ile veri gizliliğini tam koruma.
-    </td>
-  </tr>
-
-  <!-- ROW 4 HEADERS -->
-  <tr>
-    <th width="50%" align="left" valign="top">
-      <img src="https://img.shields.io/badge/07-SİSTEM_TEMİZLİĞİ-ff4444?style=flat-square&labelColor=08090D" alt="07 Sistem Temizliği" /><br />
-      <h3>Kalıntısız Sistem Temizliği (Zero-Trace Purge)</h3>
-      <sub>Tek tıkla tüm servisleri, çekirdek sürücüleri, DNS kayıtlarını ve izleri kalıcı olarak silme.</sub>
-    </th>
-    <th width="50%" align="left" valign="top">
-      <img src="https://img.shields.io/badge/08-DONANIM_DENEYİMİ-FFE600?style=flat-square&labelColor=08090D" alt="08 Donanım Deneyimi" /><br />
-      <h3>10 Morfolojik Tema &amp; Çift Platform Sihirbazı</h3>
-      <sub>Derinlikli donanım karakteri ve macOS/Windows için tam pariteli kurulum deneyimi.</sub>
-    </th>
-  </tr>
-  <!-- ROW 4 CONTENT -->
-  <tr>
-    <td width="50%" valign="top">
-      &bull; <b>Tam Kapsamlı Kaldırma:</b> Windows servisini durdurup siler (<code>sc delete</code>), WinDivert sürücüsünü bellekten boşaltır ve artık bırakmaz.<br /><br />
-      &bull; <b>Ağ &amp; Başlangıç Sıfırlama:</b> DNS ve DoH kayıtlarını fabrika ayarlarına döndürür, Görev Zamanlayıcı ve Kayıt Defteri girdilerini tamamen yok eder.<br /><br />
-      &bull; <b>Kalıntısız Dosya Silme:</b> Kısayolları, AppData önbelleğini ve uygulama ikililerini tek operasyonla sistemden tamamen temizler.
-    </td>
-    <td width="50%" valign="top">
-      &bull; <b>10 Morfolojik Tema:</b> <code>#020617</code> void zemin, <code>#ff642b</code> akkor turuncu ve <code>#00edff</code> elektrik siyanı ile 10 bağımsız donanım karakteri.<br /><br />
-      &bull; <b>Çift Platform Kurulum Sihirbazı:</b> Windows servisi veya macOS LaunchDaemon olarak kalıcı kurulum ya da tek seferlik taşınabilir mod seçimi.<br /><br />
-      &bull; <b>Pencere &amp; Tepsi Özgürlüğü:</b> Tepsi simgesi gizleme, Her Zaman Üstte sabitleme ve arka planda sessiz çalışma kontrolleri.
-    </td>
-  </tr>
-</table>
-
----
-
-## Nasıl Çalışır?
-
-Aşağıdaki mimari akış şeması, kullanıcının başlattığı bir istekte Anticore motorunun paketleri nasıl cerrahi bir hassasiyetle işlediğini özetler:
+## 3. Mimari ve Paket Akış Hattı
 
 ```mermaid
 flowchart TD
-    subgraph Client["Kullanıcı Cihazı"]
-        App["Uygulama / Oyun / Tarayıcı\n(Discord, Roblox, Steam, Web)"]
-        TCPIP["Windows Ağ Yığını (TCP/IP)"]
-    end
+    Win["Windows: WinDivert (L3/L4/L7)"] --> Classifier["İlk Paket Sınıflandırıcı (decide_packet ~0.74 us)"]
+    Mac["macOS: utun + pfctl Root CLI"] --> Classifier
+    And["Android: VpnService + hev-socks5-tunnel (MTU 1500) + Yerel LanProxy"] --> Classifier
 
-    subgraph AnticoreEngine["ANTICORE v0.4.1 (Rust Çekirdeği)"]
-        WD["WinDivert Çekirdek Sürücüsü"]
-        Check{"Hedef Alan Adı\nKara Listede mi?"}
-        Manip["Cerrahi TLS SNI Bölme\n+ Düşük TTL Sahte Paket (TTL=4)"]
-        Bypass["Filtresiz Doğrudan Geçiş"]
-    end
+    Classifier --> Exempt{"Muafiyet / Kapsam Kontrolü"}
+    Exempt -- ".gov.tr / .edu.tr / Banka / passthrough.txt / >1400 B" --> Direct["Doğrudan Geçiş (Sıfır Müdahale)"]
+    Exempt -- "all_sites Açık veya Blacklist Eşleşmesi" --> Transform{"Protokol ve Strateji"}
 
-    subgraph Net["İnternet Altyapısı & Servis Sağlayıcı"]
-        ISP["ISS DPI Filtreleme Donanımı\n(Sandvine / Procera)"]
-        Target["Hedef Sunucu\n(Discord, Roblox, Cloudflare Edge)"]
-    end
+    Transform -- "TLS ClientHello (TCP 443)" --> TlsSplit["Cerrahi 3 Kesimli Bölme (2 / sni-9 / sni_mid) + 8 KB PQ Birleştirme"]
+    Transform -- "Fake TTL / Wrong Seq / Wrong Checksum" --> Decoy["Sahte Öncü Paket Enjeksiyonu"]
+    Transform -- "HTTP (TCP 80)" --> HttpMod["Host Parçalama / Harf Karışımı / Boşluk Kaldırma"]
+    Transform -- "QUIC (UDP 443)" --> QuicDrop["QUIC Düşürme -> Anlık TCP TLS Geri Dönüşü"]
+    Transform -- "Android DNS (UDP/TCP 53)" --> DohRace["Yarışlı RFC 8484 DoH (1.1.1.1 / 8.8.8.8) + 120 sn Önbellek + HTTPS/AAAA NOERROR"]
 
-    App --> TCPIP
-    TCPIP --> WD
-    WD --> Check
-    Check -- "Eşleşti (Hedef Alan Adı)" --> Manip
-    Check -- "Normal Trafik" --> Bypass
-    Manip -- "1. Düşük TTL Sahte Paket (DPI Filtresi Yutar)" --> ISP
-    Manip -- "2. Bölünmüş Gerçek El Sıkışma" --> Target
-    Bypass --> Target
-    Target -->|"Doğrudan Akış: %100 Hat Hızı / 0 ms Ping Kaybı"| App
+    TlsSplit --> Dest["Hedef Sunucu"]
+    Decoy --> Dest
+    HttpMod --> Dest
+    QuicDrop --> Dest
+    DohRace --> Dest
+
+    TlsSplit -- "0 Bayt ServerHello / El Sıkışma Düşüşü" --> AutoBypass["Otomatik Passthrough + FailureRingBuffer (50 Kayıt)"]
+    AutoBypass --> Dest
 ```
 
-### Dört Kademeli Savunma Mimarisi
-1. **Sahte Paket Enjeksiyonu (Fake Decoy Packet):** ISS omurgasındaki filtre donanımına (Sandvine, Procera vb.) ulaşacak kadar yaşam süresine (TTL=3..4) sahip, fakat hedef sunucuya asla ulaşamayacak bir öncü paket fırlatılır. Filtre cihazı bu sahte veriyi analiz ederken arkadan gelen gerçek paketi denetlemeden geçirir.
-2. **Cerrahi SNI Parçalama (SNI Splitting):** Gerçek ClientHello paketi, alan adı etiketinin (SNI) tam ortasından iki bağımsız TCP segmentine bölünür. Basit denetleyiciler paketleri bellekte birleştiremediği için hedefi tespit edemez.
-3. **Sahte RST Düşürme (RST Mitigation):** Servis sağlayıcının bağlantıyı sabote etmek amacıyla enjekte ettiği yetkisiz TCP RST paketleri çekirdek sürücüsü düzeyinde yakalanıp yok edilir.
-4. **QUIC / HTTP3 TLS Düşürme:** UDP tabanlı QUIC el sıkışmaları standart TLS'e düşürülerek paket kurallarının tarayıcılarda kesintisiz devrede kalması sağlanır.
+### Depo Dizin Yapısı
+
+```text
+Anticore/
+├── engine/
+│   └── crates/
+│       ├── anticore-core/            # Çekirdek strateji, TLS/SNI ayrıştırıcı, tester, profile, proxy (DoH + ring buffer)
+│       ├── anticore-transport-win/   # Windows WinDivert PacketTransport sürücü bağlayıcısı
+│       ├── anticore-transport-macos/ # macOS utun, pfctl ve raw socket transport katmanı
+│       └── anticore-cli/             # Windows SCM servisi ve macOS arka plan CLI çalıştırıcısı
+├── desktop/
+│   ├── src/                          # React 18.3, Tailwind CSS 4, 10 tema, 5 dil i18n, TestCenter ve Profiller
+│   └── src-tauri/
+│       ├── src/                      # Tauri 2.0 komutları, service/tray yöneticisi ve Android JNI köprüsü
+│       └── gen/android/              # Kotlin VpnService, hev-socks5-tunnel (MTU=1500) ve IPv6 denetimi
+├── scripts/                          # package.ps1, macos-package.sh, macos-quick-install.sh, generate-banners.mjs
+├── assets/                           # 3D amblem, TR/EN bannerlar, social-preview.png, dil rozetleri
+└── docs/                             # ARCHITECTURE, STRATEGIES, HANDOFF, TASKS, WORKLOG
+```
 
 ---
 
-## Türkiye İSS Uyumluluk ve Atlatma Matrisi
+## 4. Temel Yetenekler ve v0.4.1 Yenilikleri
 
-Türkiye'deki ana internet servis sağlayıcılarının kullandığı derin paket inceleme (DPI) donanımları ve Anticore'un optimize edilmiş çözüm stratejileri:
-
-<table width="100%" align="center">
-  <thead>
-    <tr>
-      <th width="20%" align="left">İnternet Servis Sağlayıcı</th>
-      <th width="18%" align="left">Tespit Edilen DPI Donanımı</th>
-      <th width="22%" align="left">DPI Trafik Sınıflandırma Yöntemi</th>
-      <th width="19%" align="left">Varsayılan Uyumlu Profil</th>
-      <th width="21%" align="center">Başarı Durumu</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>
-        <img src="https://img.shields.io/badge/Turkcell-Superonline-002B49?style=flat-square" alt="Turkcell Superonline" /><br />
-        <b>Turkcell Superonline</b>
-      </td>
-      <td>
-        <code>Sandvine PTS</code><br />
-        <sub>Policy Traffic Switch</sub>
-      </td>
-      <td>
-        <code>SNI İnceleme</code> <code>Sahte RST</code><br />
-        <sub>Düşük TTL Paket Filtresi</sub>
-      </td>
-      <td>
-        <b>Profil 3 (Agresif)</b><br />
-        <sub>Fake TTL=4 • 2-Bayt Split</sub>
-      </td>
-      <td align="center">
-        <img src="https://img.shields.io/badge/%E2%9C%93_BYPASS-AKT%C4%B0F-20ffa0?style=for-the-badge&labelColor=08090D" alt="Bypass Aktif" /><br />
-        <b>%100 Tam Hat Erişimi</b><br />
-        <sub>Doğrudan Çıkış • 0 ms Ping</sub>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <img src="https://img.shields.io/badge/Türk_Telekom-TTNet-001E50?style=flat-square" alt="Türk Telekom TTNet" /><br />
-        <b>Türk Telekom (TTNet)</b>
-      </td>
-      <td>
-        <code>Procera / Huawei</code><br />
-        <sub>PacketLogic Donanımı</sub>
-      </td>
-      <td>
-        <code>Standart SNI</code> <code>DNS Hijack</code><br />
-        <sub>ISP DNS Zehirleme Filtresi</sub>
-      </td>
-      <td>
-        <b>Profil 1 (Standart)</b><br />
-        <sub>SNI Parçalama • DoH Çözümleyici</sub>
-      </td>
-      <td align="center">
-        <img src="https://img.shields.io/badge/%E2%9C%93_BYPASS-AKT%C4%B0F-20ffa0?style=for-the-badge&labelColor=08090D" alt="Bypass Aktif" /><br />
-        <b>%100 Tam Hat Erişimi</b><br />
-        <sub>Doğrudan Çıkış • 0 ms Ping</sub>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <img src="https://img.shields.io/badge/Vodafone-Net-E60000?style=flat-square" alt="Vodafone Net" /><br />
-        <b>Vodafone Net</b>
-      </td>
-      <td>
-        <code>Allot / Sandvine</code><br />
-        <sub>Trafik Yönetim Platformu</sub>
-      </td>
-      <td>
-        <code>SNI Blokajı</code> <code>HTTP 302</code><br />
-        <sub>IP Yönlendirme & Sahte RST</sub>
-      </td>
-      <td>
-        <b>Profil 2 (Fake + RST)</b><br />
-        <sub>Sahte Paket • RST Düşürme</sub>
-      </td>
-      <td align="center">
-        <img src="https://img.shields.io/badge/%E2%9C%93_BYPASS-AKT%C4%B0F-20ffa0?style=for-the-badge&labelColor=08090D" alt="Bypass Aktif" /><br />
-        <b>%100 Tam Hat Erişimi</b><br />
-        <sub>Doğrudan Çıkış • 0 ms Ping</sub>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <img src="https://img.shields.io/badge/Türksat-Kablonet-004F9E?style=flat-square" alt="Türksat Kablonet" /><br />
-        <b>Türksat Kablonet</b>
-      </td>
-      <td>
-        <code>Procera PacketLogic</code><br />
-        <sub>Omurga Denetim Sistemi</sub>
-      </td>
-      <td>
-        <code>SNI Filtreleme</code> <code>QUIC Engeli</code><br />
-        <sub>UDP/443 Kısıtlaması</sub>
-      </td>
-      <td>
-        <b>Profil 1 (Standart)</b><br />
-        <sub>SNI Parçalama • QUIC Düşürme</sub>
-      </td>
-      <td align="center">
-        <img src="https://img.shields.io/badge/%E2%9C%93_BYPASS-AKT%C4%B0F-20ffa0?style=for-the-badge&labelColor=08090D" alt="Bypass Aktif" /><br />
-        <b>%100 Tam Hat Erişimi</b><br />
-        <sub>Doğrudan Çıkış • 0 ms Ping</sub>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <img src="https://img.shields.io/badge/TurkNet-GigaFiber-00D084?style=flat-square" alt="TurkNet GigaFiber" /><br />
-        <b>TurkNet</b>
-      </td>
-      <td>
-        <code>Bağımsız Omurga</code><br />
-        <sub>Santral Düzeyi Filtreleme</sub>
-      </td>
-      <td>
-        <code>DNS Zehirleme</code> <code>Kısmi SNI</code><br />
-        <sub>Yerel Yönlendirme</sub>
-      </td>
-      <td>
-        <b>Profil 1 (Standart)</b><br />
-        <sub>DoH Entegrasyonu • Standart Split</sub>
-      </td>
-      <td align="center">
-        <img src="https://img.shields.io/badge/%E2%9C%93_BYPASS-AKT%C4%B0F-20ffa0?style=for-the-badge&labelColor=08090D" alt="Bypass Aktif" /><br />
-        <b>%100 Tam Hat Erişimi</b><br />
-        <sub>Doğrudan Çıkış • 0 ms Ping</sub>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <img src="https://img.shields.io/badge/Bölgesel-Millenicom_%2F_Diğer-30363D?style=flat-square" alt="Bölgesel Sağlayıcılar" /><br />
-        <b>Millenicom & Diğerleri</b>
-      </td>
-      <td>
-        <code>TT / Superonline</code><br />
-        <sub>Taşıyıcı Altyapı Omurgası</sub>
-      </td>
-      <td>
-        <code>Omurga Bağımlı</code><br />
-        <sub>Ana Taşıyıcı Filtreleme Kuralları</sub>
-      </td>
-      <td>
-        <b>Profil 1 veya Profil 3</b><br />
-        <sub>Altyapı Tipine Göre Seçim</sub>
-      </td>
-      <td align="center">
-        <img src="https://img.shields.io/badge/%E2%9C%93_BYPASS-AKT%C4%B0F-20ffa0?style=for-the-badge&labelColor=08090D" alt="Bypass Aktif" /><br />
-        <b>%100 Tam Hat Erişimi</b><br />
-        <sub>Doğrudan Çıkış • 0 ms Ping</sub>
-      </td>
-    </tr>
-  </tbody>
-</table>
+| Alt Sistem | Teknik Özellik ve Mimari Karşılığı |
+| :--- | :--- |
+| **Cerrahi 3 Kesimli Bölme ve 15 İlkel** | `fragment_tls`, `fragment_http`, `fake_ttl`, `auto_ttl`, `multi_split`, `fake_from_hex`, `fake_wrong_seq`, `fake_wrong_checksum`, `host_case`, `host_space`, `oob`, `window_size`, `http_method_case`, `http_absolute_uri` ve `http_lf` ilkel adımları. |
+| **Tüm Sitelere Uygula (`all_sites`)** | `v0.4.0` itibarıyla varsayılan açıktır; listede olmayan engelli alan adları ve aynalar dahil her HTTP/HTTPS akışının ilk paketini hedefler. Ayarlar üzerinden yalnızca `Blacklist` moduna geçirilebilir. |
+| **Android v0.4.1 Çekirdek Onarımı** | `hevtunnel.yaml` ve `VpnService.Builder` üzerinde `MTU=1500` hizalaması, fiziksel ağda küresel unicast IPv6 + varsayılan rota kontrolü (`hasGlobalPhysicalIpv6`), kapalı IPv6 `AAAA(28)` ve `HTTPS(65)`/`SVCB(64)` için 0 ms boş `NOERROR`. |
+| **Yarışlı RFC 8484 DoH ve Önbellek** | `proxy.rs` içinde `1500 ms` yarışlı RFC 8484 DoH (`1.1.1.1` / `8.8.8.8`), `TCP/53` yedeği ve `TXID` yeniden yazımlı `120 sn` TTL wire-level DNS önbelleği. |
+| **Post-Quantum Birleştirme ve Muafiyet** | `8 KB` (`25 ms`) parçalı Post-Quantum `ClientHello` birleştirme, yerleşik `.gov.tr` / `.edu.tr` / banka muafiyeti ve `ServerHello` gelmeden düşen bölünmüş el sıkışmalarda otomatik passthrough. |
+| **Teşhis Halkası (`FailureRingBuffer`)** | `50` kayıtlı tekilleştirici hata halkası (`stage`, `reason`, `hit_count`) ve Test Merkezi üzerinde tek tıkla "Muaf Tut" (`passthrough.txt`) kontrol paneli. |
+| **Masaüstü Kabuğu ve Quick Panel** | Çerçevesiz `1080x720` ana pencere, `340x460` sistem tepsisi Quick Panel, Windows SCM servis modu, macOS yetkisiz GUI + root CLI ayrımı. |
+| **Tema ve Çoklu Dil Desteği** | **10 özel tema** (`Obsidian Core`, `Cyberpunk 2077`, `Quiet Luxury`, `Crimson Hazard`, `Cobalt Matrix`, `Amber CRT`, `Amethyst Nebula`, `Abyss Aqua`, `Solar Flare`, `Titanium Laboratory`) + Sistem otomatik modu; **5 dil** (`tr`, `en`, `ru`, `de`, `fr`). |
 
 ---
 
-## Kapsamlı Karşılaştırma Tablosu
+## 5. Yerleşik ISP Profilleri
 
-<table width="100%" align="center">
-  <thead>
-    <tr>
-      <th width="24%" align="left">Teknik Kriter</th>
-      <th width="19%" align="center">Geleneksel VPN</th>
-      <th width="19%" align="center">GoodbyeDPI</th>
-      <th width="19%" align="center">SplitWire</th>
-      <th width="19%" align="center">
-        <img src="https://img.shields.io/badge/ANTICORE-v0.4.1-20ffa0?style=flat-square&labelColor=08090D" alt="Anticore v0.4.1" />
-      </th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><b>İndirme Hızı &amp; Hat</b></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%96%BC_%2550--80_Düşüş-DA3633?style=flat-square&labelColor=21262D" alt="Kayıp" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_Tam_Hat-8B949E?style=flat-square&labelColor=21262D" alt="Tam Hat" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_Tam_Hat-8B949E?style=flat-square&labelColor=21262D" alt="Tam Hat" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_%25100_Tam_Hat-20ffa0?style=flat-square&labelColor=08090D" alt="Tam Hat" /></td>
-    </tr>
-    <tr>
-      <td><b>Oyun Pingi &amp; Gecikme</b></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%96%B2_%2B100~250_ms-DA3633?style=flat-square&labelColor=21262D" alt="Yüksek Ping" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/0_ms_Artış-8B949E?style=flat-square&labelColor=21262D" alt="0 ms" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/0_ms_Artış-8B949E?style=flat-square&labelColor=21262D" alt="0 ms" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_0_ms_Artış-20ffa0?style=flat-square&labelColor=08090D" alt="0 ms" /></td>
-    </tr>
-    <tr>
-      <td><b>Kullanıcı Arayüzü (GUI)</b></td>
-      <td align="center"><code>Standart SaaS UI</code></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok_(Salt_Konsol)-30363D?style=flat-square&labelColor=161B22" alt="Konsol" /></td>
-      <td align="center"><code>Temel WinForms</code></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_Cyber--Hardware_3D-20ffa0?style=flat-square&labelColor=08090D" alt="Cyber GUI" /></td>
-    </tr>
-    <tr>
-      <td><b>Canlı 3D Telemetri</b></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_60_FPS_Reaktör_Orbu-20ffa0?style=flat-square&labelColor=08090D" alt="Reaktör" /></td>
-    </tr>
-    <tr>
-      <td><b>LAN / SOCKS5 Ağ Geçidi</b></td>
-      <td align="center"><code>Sanal Adaptör Paylaşımı</code></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_SOCKS5_%2B_Hotspot-20ffa0?style=flat-square&labelColor=08090D" alt="SOCKS5" /></td>
-    </tr>
-    <tr>
-      <td><b>Winsock &amp; DNS Onarımı</b></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_1--Tıkla_Ağ_Onarımı-20ffa0?style=flat-square&labelColor=08090D" alt="Onarım" /></td>
-    </tr>
-    <tr>
-      <td><b>Dinamik Bellek Kara Listesi</b></td>
-      <td align="center"><code>Tünel Yeniden Başlatma</code></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9A%A0_Servis_Reset-30363D?style=flat-square&labelColor=161B22" alt="Reset" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9A%A0_Servis_Reset-30363D?style=flat-square&labelColor=161B22" alt="Reset" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_Arc_RwLock_Canlı-20ffa0?style=flat-square&labelColor=08090D" alt="Arc" /></td>
-    </tr>
-    <tr>
-      <td><b>Sistem Tepsisi (Tray Flyout)</b></td>
-      <td align="center"><code>Basit Sağ Tık</code></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><code>Temel Sağ Tık</code></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_340x460px_Kokpit-20ffa0?style=flat-square&labelColor=08090D" alt="Tray" /></td>
-    </tr>
-    <tr>
-      <td><b>Windows Servis (Daemon)</b></td>
-      <td align="center"><code>Kısmi Servis</code></td>
-      <td align="center"><code>Manuel sc.exe</code></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_Entegre_Daemon-20ffa0?style=flat-square&labelColor=08090D" alt="Daemon" /></td>
-    </tr>
-    <tr>
-      <td><b>Discord DNS &amp; RTC Çözümü</b></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_Entegre_RTC_Onarımı-20ffa0?style=flat-square&labelColor=08090D" alt="Discord" /></td>
-    </tr>
-    <tr>
-      <td><b>Bellek Tüketimi (RAM)</b></td>
-      <td align="center"><img src="https://img.shields.io/badge/150--350_MB-DA3633?style=flat-square&labelColor=21262D" alt="150-350 MB" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/~10_MB-8B949E?style=flat-square&labelColor=21262D" alt="~10 MB" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/~80_MB-8B949E?style=flat-square&labelColor=21262D" alt="~80 MB" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_~25_MB_(Rust)-20ffa0?style=flat-square&labelColor=08090D" alt="~25 MB" /></td>
-    </tr>
-    <tr>
-      <td><b>Otomatik Güncelleyici</b></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_Var-8B949E?style=flat-square&labelColor=21262D" alt="Var" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Manuel_Zip-30363D?style=flat-square&labelColor=161B22" alt="Manuel" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Manuel_Takip-30363D?style=flat-square&labelColor=161B22" alt="Manuel" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_İmzalı_GitHub_OTA-20ffa0?style=flat-square&labelColor=08090D" alt="OTA" /></td>
-    </tr>
-    <tr>
-      <td><b>Donanım Temaları</b></td>
-      <td align="center"><code>Açık / Koyu</code></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%97_Yok-30363D?style=flat-square&labelColor=161B22" alt="Yok" /></td>
-      <td align="center"><img src="https://img.shields.io/badge/%E2%9C%93_8_Özel_Cyber_Tema-20ffa0?style=flat-square&labelColor=08090D" alt="Temalar" /></td>
-    </tr>
-  </tbody>
-</table>
+Çekirdek profiller `engine/crates/anticore-core/src/profile.rs` içinde tanımlıdır. İleri yönlü `Fixed(2)` ve `SniMid` adımlarının tamamı TLS `ClientHello` için cerrahi 3 kesimli (`2`, `sni_offset - 9`, `sni_offset + sni_len / 2`) bölmeyi uygular.
+
+| Profil ID | Görünen Ad | Strateji Adımları | Hedeflenen İSS / Kullanım Senaryosu |
+| :--- | :--- | :--- | :--- |
+| `turk_telekom` | **Türk Telekom** | `FakePacketBefore(ttl=4)` + `FragmentTls(Fixed(2))` + `FakeWrongSeq` | Huawei/ZTE DPI ve standart SNI/DNS filtreleri |
+| `superonline` | **Superonline** | `FakePacketBefore(ttl=4)` + `FragmentTls(Fixed(2))` + `FakeWrongSeq` | Sandvine DPI, düşük TTL düşürme ve katı SNI incelemesi |
+| `turknet` | **TurkNet** | `FakePacketBefore(ttl=4)` + `FragmentTls(SniMid)` + `FakeWrongSeq` | Hafif omurga denetimi ve SNI orta nokta bölmesi |
+| `vodafone` | **Vodafone** | `FakePacketBefore(ttl=5)` + `FragmentTls(Fixed(2))` + `FakeWrongSeq` | Vodafone sabit ve mobil TTL penceresine uyumlu ayar |
+| `turkcell` | **Turkcell** | `FakePacketBefore(ttl=3)` + `FragmentTls(Fixed(2))` + `FakeWrongSeq` | Mobil ve sabit hatlar için sıkı `TTL=3` sahte paket ayarı |
+| `kablonet` | **Kablonet (Türksat)** | `FakePacketBefore(ttl=4)` + `FragmentTls(Fixed(2))` + `FakeWrongSeq` | Türksat ve TTNet omurga kurallarıyla uyumlu profil |
+| `gaming` | **Oyun ve Düşük Gecikme** | `FakePacketBefore(ttl=4)` + `FragmentTls(Fixed(2))` | Discord ses, Roblox, Steam ve rekabetçi oyunlarda minimum müdahale |
+| `universal` | **Evrensel** | `FakePacketBefore(ttl=4)` + `FragmentTls(Fixed(2))` + `FakeWrongSeq` | Tüm büyük İSS omurgaları için varsayılan önerilen başlangıç profili |
 
 ---
 
-## Sistem Tepsisi (Tray Quick Panel)
+## 6. Karşılaştırma Matrisi
 
-Ana uygulama penceresini açmadan, Windows görev çubuğunun sağ alt köşesinden tek tıklamayla tam operasyonel kontrol sağlayabilirsiniz:
-
-<table width="100%" align="center">
-  <thead>
-    <tr>
-      <th width="50%" align="left">
-        <img src="https://img.shields.io/badge/TRAY_KOKP%C4%B0T-ANTICORE_v0.4.1_CANLI_KOMUTA-161b22?style=flat-square" alt="Tray Cockpit" />
-      </th>
-      <th width="50%" align="right">
-        <img src="https://img.shields.io/badge/MOTOR-KORUMA_AKT%C4%B0F-20ffa0?style=flat-square&labelColor=08090D" alt="Durum Aktif" /> &nbsp;
-        <img src="https://img.shields.io/badge/S%C3%9CR%C3%9CC%C3%9C-WinDivert_Attached-20f2ff?style=flat-square&labelColor=08090D" alt="Sürücü" />
-      </th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td width="50%">
-        <b>Aktif Profil:</b> &nbsp;
-        <img src="https://img.shields.io/badge/PROF%C4%B0L_3-Superonline_Agresif-20f2ff?style=flat-square&labelColor=08090D" alt="Profil 3" />
-      </td>
-      <td width="50%">
-        <b>Ağ Verimi:</b> &nbsp;
-        <img src="https://img.shields.io/badge/1,480_PPS-Reakt%C3%B6r_Nabz%C4%B1-20ffa0?style=flat-square&labelColor=08090D" alt="1480 PPS" />
-      </td>
-    </tr>
-    <tr>
-      <td width="50%">
-        <b>Cerrahi Kural:</b> &nbsp;
-        <code>Fake TTL=4 + 2-Byte SNI</code>
-      </td>
-      <td width="50%">
-        <b>IPC &amp; Çalışma:</b> &nbsp;
-        <code>0.12 ms IPC</code> &bull; <code>02:45:12 Aktif</code>
-      </td>
-    </tr>
-    <tr>
-      <td width="50%">
-        <b>Hızlı Müdahale:</b> &nbsp;
-        <kbd>Durdur</kbd> &nbsp;
-        <kbd>Onarım</kbd> &nbsp;
-        <kbd>Kokpit</kbd>
-      </td>
-      <td width="50%">
-        <b>Paket Sayacı:</b> &nbsp;
-        <code>24,190 paket</code> &bull; <code>%100 Doğruluk</code>
-      </td>
-    </tr>
-    <tr>
-      <td width="50%" align="center" bgcolor="#161b22">
-        <img src="https://img.shields.io/badge/PENCERE-340x460px_Kenarl%C4%B1ks%C4%B1z-161b22?style=flat-square" alt="340x460" /> &nbsp;
-        <img src="https://img.shields.io/badge/IPC-0_ms_S%C4%B1f%C4%B1r_Y%C3%BCk-20ffa0?style=flat-square&labelColor=08090D" alt="0 ms" />
-      </td>
-      <td width="50%" align="center" bgcolor="#161b22">
-        <img src="https://img.shields.io/badge/SHELL_API-Win32_NotifyIcon-20f2ff?style=flat-square&labelColor=08090D" alt="Win32" /> &nbsp;
-        <img src="https://img.shields.io/badge/KORUMA-Anti--Flicker-FFE600?style=flat-square&labelColor=08090D" alt="Anti-Flicker" />
-      </td>
-    </tr>
-  </tbody>
-</table>
-
-<table width="100%" align="center">
-  <thead>
-    <tr>
-      <th width="33.3%" align="left">
-        <img src="https://img.shields.io/badge/01-HIZLI_FLYOUT-20ffa0?style=for-the-badge&labelColor=08090D" alt="01 Hızlı Flyout" /><br /><br />
-        <b>Tek Tıkla Komuta Paneli</b><br />
-        <sub>340x460px Kenarlıksız Donanım UI</sub>
-      </th>
-      <th width="33.3%" align="left">
-        <img src="https://img.shields.io/badge/02-CANLI_TELEMETR%C4%B0-20f2ff?style=for-the-badge&labelColor=08090D" alt="02 Canlı Telemetri" /><br /><br />
-        <b>0 ms IPC &amp; Reaktör Nabzı</b><br />
-        <sub>Rust Motoru &bull; WinDivert Köprüsü</sub>
-      </th>
-      <th width="33.3%" align="left">
-        <img src="https://img.shields.io/badge/03-KABUK_KORUMASI-FFE600?style=for-the-badge&labelColor=08090D" alt="03 Kabuk Koruması" /><br /><br />
-        <b>Anti-Flicker &amp; Hızlı Eylem</b><br />
-        <sub>Debounced Win32 Durum Yönetimi</sub>
-      </th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td valign="top">
-        &bull; <b>Tek Tıkla Açılış:</b> Görev çubuğundan anında yükselen donanım hızlandırmalı kompakt flyout.<br /><br />
-        &bull; <b>Pürüzsüz Odak:</b> Boşluğa tıklandığında veya <kbd>Esc</kbd> ile kendiliğinden pürüzsüzce kapanır.<br /><br />
-        &bull; <b>Sıfır Bellek Yükü:</b> Arka planda 0 MB ek CPU/RAM; tıklandığı an mikrosaniyede uyanır.
-      </td>
-      <td valign="top">
-        &bull; <b>Gerçek Zamanlı Verim:</b> Saniyelik PPS akışı ve <code>0.12 ms</code> ağ gecikme telemetrisi.<br /><br />
-        &bull; <b>Profil &amp; Kural Monitörü:</b> Aktif bypass profilini ve cerrahi SNI kuralını doğrudan yansıtır.<br /><br />
-        &bull; <b>Çekirdek Paylaşımı:</b> WinDivert çekirdek kanalı üzerinden sıfır gecikmeli veri aktarımı.
-      </td>
-      <td valign="top">
-        &bull; <b>Anti-Flicker Debounce:</b> Seri tıklamalardaki arayüz titremesini ve çift tık çakışmasını engeller.<br /><br />
-        &bull; <b>5 Öğeli Taktik Menü:</b> Aç, Başlat, Durdur, Güncellemeleri Kontrol Et ve Kapat seçenekleriyle tam kontrol.<br /><br />
-        &bull; <b>Pencere &amp; Tepsi Yönetimi:</b> Tepsi simgesini gizleme/gösterme, Her Zaman Üstte ve Kapatınca Tepsiye Küçültme.
-      </td>
-    </tr>
-  </tbody>
-</table>
+| Teknik Kriter | Geleneksel VPN | GoodbyeDPI | SplitWire | Anticore v0.4.1 |
+| :--- | :--- | :--- | :--- | :--- |
+| **İndirme Hızı ve Hat** | %50-80 bant genişliği kaybı | %100 tam hat | %100 tam hat | **%100 tam hat (`~0,74 µs` ilk paket)** |
+| **Oyun Pingi** | +100-250 ms ek gecikme | 0 ms ek gecikme | 0 ms ek gecikme | **0 ms ek gecikme (yalnızca ilk paket)** |
+| **Platform Desteği** | Çoklu platform | Yalnızca Windows | Yalnızca Windows | **Windows, macOS (`utun`), Android (rootsuz)** |
+| **Uzak Sunucu Gereksinimi** | Uzak VPN sunucusu | Yok (yerel) | Yok (yerel) | **Yok (%100 yerel cihazda işleme)** |
+| **Cerrahi Çoklu Bölme ve PQ** | Yok (tünel şifreleme) | Temel bölme | Temel bölme | **3 kesimli TLS + 8 KB Post-Quantum birleştirme** |
+| **DoH ve Otomatik Muafiyet** | Sağlayıcıya bağlı | Harici DNS aracı | Sınırlı | **Yarışlı RFC 8484 DoH + otomatik passthrough** |
+| **Arayüz ve Tepsi Kokpiti** | Standart istemci | Yalnızca konsol | Temel WinForms | **Tauri 2.0 + React 18.3 + `340x460` Quick Panel** |
+| **Tema ve Dil** | Açık / Koyu | Yok | Yok | **10 tema (+ Sistem) · 5 dil (`tr/en/ru/de/fr`)** |
+| **Doğrulanmış Güncelleme** | İstemciye bağlı | Manuel arşiv | Manuel takip | **GitHub OTA + Minisign Ed25519 imzası** |
 
 ---
 
-## Sıkça Sorulan Sorular (SSS)
+## 7. Güvenlik, Doğrulama ve Test Paketi
 
-<details>
-<summary><b>1. Anticore çevrimiçi oyunlarda (Valorant, CS2, LoL) ban sebebi midir?</b></summary>
-<br />
-<b>Kesinlikle hayır.</b> Anticore oyun dosyalarına, oyun süreçlerinin belleğine (RAM) veya sunucu paketlerine müdahale etmez. Yalnızca kara listenizde bulunan engelli web adreslerinin ilk TLS el sıkışmasını parçalar. Oyun sunucuları ile aranızdaki UDP/TCP trafiği hiçbir filtreye uğramadan doğrudan akar.
-</details>
+### Güvenlik ve Gizlilik Sınırları
 
-<details>
-<summary><b>2. Antivirüs yazılımları neden uyarı verebilir?</b></summary>
-<br />
-Anticore, paketleri ağ kartı seviyesinde yakalayabilmek için açık kaynaklı ve dünyaca kabul görmüş <code>WinDivert</code> sürücüsünü kullanır. Çekirdek düzeyinde paket yönlendiren tüm meşru güvenlik araçları (Wireshark, GoodbyeDPI vb.) gibi, bazı antivirüs motorları bu sürücüyü "Heuristic" olarak işaretleyebilir. Anticore'un tüm kaynak kodları açıktır, GitHub Actions derlemeleri şeffaftır ve ikili dosyalar dijital olarak imzalanmıştır.
-</details>
+| Katman | Uygulanan Güvence | İlgili Kaynak |
+| :--- | :--- | :--- |
+| **Sıfır Uzak Tünel** | Trafik üçüncü taraf VPN veya proxy sunucularına aktarılmaz | [SECURITY.md](SECURITY.md) |
+| **İmzalı Doğrudan OTA** | `install_update_direct` yalnızca `github.com/.../releases/download/` URL'lerini kabul eder ve çalıştırmadan önce Minisign imzasını doğrular | [`commands.rs`](desktop/src-tauri/src/commands.rs) |
+| **Resmi ve Banka Muafiyeti** | `.gov.tr`, `.edu.tr`, bankacılık ve ödeme kök alan adları varsayılan olarak bölünmez; hatalı hedefler otomatik passthrough'a geçer | [`proxy.rs`](engine/crates/anticore-core/src/proxy.rs) |
+| **Bellek Güvenliği** | Çekirdek paket ayrıştırma ve akış yönlendirme `Rust 2021` ile derlenir | [`engine/`](engine/) |
 
-<details>
-<summary><b>3. Neden Yönetici (Administrator) izni gerekiyor?</b></summary>
-<br />
-Windows işletim sisteminde ağ sürücüsü başlatmak (Kernel Driver Load) ve ham soket paketlerini manipüle etmek Microsoft tarafından yalnızca Yönetici yetkisine sahip süreçlere izin verilen bir güvenlik kuralıdır. Bu durum teknik bir zorunluluktur.
-</details>
+**Minisign Ed25519 Açık Anahtarı:**
 
-<details>
-<summary><b>4. Mobil cihazımı (iOS / Android) nasıl korumaya alabilirim?</b></summary>
-<br />
-İki pratik yöntem mevcuttur:<br />
-1. <b>SOCKS5 / PAC Proxy:</b> Bilgisayarınızda Anticore çalışırken telefonunuzun Wi-Fi ayarlarından HTTP Vekil Sunucu kısmına bilgisayarınızın yerel IP adresini (örn: <code>192.168.1.50</code>) ve port olarak <code>10808</code> yazın.<br />
-2. <b>Windows Mobil Etkin Nokta (Hotspot):</b> Bilgisayarınızdan interneti paylaşıp telefonunuzla bu ağa bağlandığınızda, Anticore transit geçişi otomatik devreye girer ve telefonda ek hiçbir ayar yapmadan engeller aşılır.
-</details>
-
-<details>
-<summary><b>5. Discord "Starting..." döngüsünde kalıyor, ne yapmalıyım?</b></summary>
-<br />
-Servis sağlayıcınızın Discord CDN alan adlarını hatalı yönlendirme IP'sine yönlendirmesinden (DNS zehirlemesi) kaynaklanır. Anticore içerisindeki <b>Ağ Onarımı</b> sekmesine gidin; <b>"Güvenli DNS Uygula"</b> ve <b>"Ağ Yığınını Sıfırla"</b> butonlarına basarak DNS önbelleğinizi temizleyin.
-</details>
-
----
-
-## Güvenlik ve Bütünlük Doğrulama
-
-Resmi GitHub Releases sayfasından indirdiğiniz kurulum ve taşınabilir paketleri aşağıdaki açık anahtar ile Minisign kullanarak doğrulayabilirsiniz:
-
-<table width="100%" align="center">
-  <thead>
-    <tr>
-      <th width="70%" align="left">
-        <img src="https://img.shields.io/badge/G%C3%9CVENL%C4%B0K-MINISIGN_ED25519_DO%C4%9ERULAMA-161b22?style=flat-square" alt="Minisign" /> &nbsp;
-        <img src="https://img.shields.io/badge/%C4%B0MZA-%C5%9E%C4%B0FRELENM%C4%B0%C5%9E_B%C3%9CT%C3%9CNL%C3%9CK-20ffa0?style=flat-square&labelColor=08090D" alt="Bütünlük" />
-      </th>
-      <th width="30%" align="right">
-        <a href="SECURITY.md"><img src="https://img.shields.io/badge/POL%C4%B0T%C4%B0KA-SECURITY.md-20f2ff?style=flat-square&labelColor=08090D" alt="Security Policy" /></a>
-      </th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td colspan="2">
-        <b>Resmi Minisign Açık Anahtarı (Public Key):</b><br />
-        <code>dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE1QTRFREEwMDFGNDFFNTMKUldSVEh2UUJvTzJrRmE3UGFDdG81YWtnYUdYSkhFdWQxVGJ0V2VVdHFKNDJvaGZRWS90TWx3ejMK</code>
-      </td>
-    </tr>
-    <tr>
-      <td colspan="2">
-        <b>Doğrulama Komutu (PowerShell / Bash):</b><br />
-        <code>minisign -Vm Anticore_0.4.1_x64-setup.exe -p anticore.key.pub</code>
-      </td>
-    </tr>
-  </tbody>
-</table>
-
----
-
-## Kaynak Koddan Derleme
-
-Kendi ikili dosyalarınızı temiz bir ortamda derlemek isterseniz aşağıdaki derleme altyapısını kurabilirsiniz:
-
-<table width="100%" align="center">
-  <thead>
-    <tr>
-      <th width="33.3%" align="center">
-        <img src="https://img.shields.io/badge/01_DERLEY%C4%B0C%C4%B0-RUST_1.80+-20ffa0?style=for-the-badge&labelColor=08090D" alt="Rust" /><br /><br />
-        <b>Rust Toolchain</b><br />
-        <code>rustup toolchain install stable</code>
-      </th>
-      <th width="33.3%" align="center">
-        <img src="https://img.shields.io/badge/02_ARAY%C3%9CZ-NODE.JS_20+_LTS-20f2ff?style=for-the-badge&labelColor=08090D" alt="Node" /><br /><br />
-        <b>Masaüstü UI Motoru</b><br />
-        <code>Node.js 20+ &bull; npm &bull; Vite</code>
-      </th>
-      <th width="33.3%" align="center">
-        <img src="https://img.shields.io/badge/03_%C3%87EK%C4%B0RDEK-MSVC_%2F_CLANG-FFE600?style=for-the-badge&labelColor=08090D" alt="MSVC" /><br /><br />
-        <b>C/C++ Derleme Araçları</b><br />
-        <code>MSVC (Win) &bull; Clang (macOS)</code>
-      </th>
-    </tr>
-  </thead>
-</table>
+```text
+dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE1QTRFREEwMDFGNDFFNTMKUldSVEh2UUJvTzJrRmE3UGFDdG81YWtnYUdYSkhFdWQxVGJ0V2VVdHFKNDJvaGZRWS90TWx3ejMK
+```
 
 ```powershell
+minisign -Vm Anticore_0.4.1_x64-setup.exe -p anticore.key.pub
+```
+
+### Otomatik Test Doğrulaması (`v0.4.1`)
+
+| Katman | Kapsam | Sonuç | Not |
+| :--- | :--- | :---: | :--- |
+| **Rust Çekirdek Motor (`engine`)** | Strateji, TLS/SNI bölme, `proxy`, `tester`, taşıma mock ve filtre testleri | **`71 passed`** | `1 ignored` (canlı İSS ağ testi) |
+| **Masaüstü Rust Arka Uç (`desktop/src-tauri --lib`)** | Tauri komutları, profil/güncelleme doğrulama ve birim testleri | **`13 passed`** | `1 ignored` |
+| **Frontend Test Paketi (`vitest`)** | `11` test dosyası (Dashboard, Setup, SupportView, TestCenter, Wizard, i18n, sürüm) | **`48 passed`** | `tsc && vite build` temiz |
+| **Toplam Otomatik Doğrulama** | Tüm katmanlar birleşik (`CI` + `Release` iş akışları yeşil) | **`132 / 132`** | `2 ignored` canlı ağ testi; gerçek Android cihaz saha doğrulaması beklenmektedir |
+
+---
+
+## 8. Kaynak Koddan Derleme
+
+### Ön Koşullar
+
+- **Rust Toolchain:** `stable` (`rustup toolchain install stable`, 2021 Edition)
+- **Node.js:** `22+` (CI hattında Node 22 ile doğrulanır)
+- **C/C++ Derleyici:** Windows için MSVC Build Tools; macOS için Xcode Command Line Tools (`clang`)
+- **Android (İsteğe Bağlı):** Android SDK + NDK ve `tauri android` hedefleri (`aarch64`, `armv7`, `i686`, `x86_64`)
+
+```bash
 # 1. Depoyu klonlayın
 git clone https://github.com/MonarchDevLab/Anticore.git
 cd Anticore
 
-# ── Windows Derleme & Paketleme ──
-cd engine && cargo test --workspace && cargo build --release --workspace
-cd ../desktop && npm install && npm test && npm run tauri build
+# 2. Çekirdek motor testleri ve release derlemesi
+cd engine
+cargo test --workspace
+cargo build --release --workspace
 
-# ── macOS Derleme & Paketleme (Apple Silicon & Intel DMG) ──
-cd Anticore
+# 3. Masaüstü ön yüz testleri ve Tauri paketleme
+cd ../desktop
+npm ci
+npm test
+npm run build
+npm run tauri build
+```
+
+```bash
+# macOS (Apple Silicon + Intel) .pkg / .dmg paketleme
 chmod +x scripts/macos-package.sh
 ./scripts/macos-package.sh all
+
+# Android Universal APK derleme
+cd desktop
+npx tauri android build --apk
 ```
 
 ---
 
-## Marka Kimliği ve Görsel Varlıklar
+## 9. Sıkça Sorulan Sorular (SSS)
 
-Anticore marka kimliği, taktik siber güvenlik kalkanı ve kuantum reaktör çekirdeği konsepti üzerine inşa edilmiştir. Tüm görsel varlıklar şeffaf, ultra yüksek çözünürlüklü ve vektörel formatlarda depoda sunulmaktadır:
+<details>
+<summary><strong>1. Anticore çevrimiçi oyunlarda (Valorant, CS2, LoL) ban riski oluşturur mu?</strong></summary>
 
-<table width="100%" align="center">
-  <tr>
-    <td width="25%" align="center" bgcolor="#090E17">
-      <img src="assets/anticore-3d-logo-transparent.png" width="130" alt="Anticore 3D Amblem" /><br /><br />
-      <b>3D Taktik Kalkan (PNG)</b><br />
-      <small>Obsidyen karbon kompozit, titanyum ve kuantum reaktör çekirdeği (1024x1024).</small><br /><br />
-      <a href="assets/anticore-3d-logo-transparent.png"><code>anticore-3d-logo-transparent.png</code></a>
-    </td>
-    <td width="25%" align="center" bgcolor="#090E17">
-      <img src="assets/banner.png?v=0.4.1-3d" width="220" alt="Anticore Retina Banner" /><br /><br />
-      <b>Ultra-HD Retina Banner</b><br />
-      <small>1760x560 piksel, yüksek DPI ekranlar için optimize edilmiş resmi GitHub başlığı.</small><br /><br />
-      <a href="assets/banner.png"><code>assets/banner.png</code></a>
-    </td>
-    <td width="25%" align="center" bgcolor="#090E17">
-      <img src="assets/social-preview.png" width="220" alt="Anticore Sosyal Önizleme" /><br /><br />
-      <b>Sosyal Önizleme (OpenGraph)</b><br />
-      <small>1280x640 piksel, GitHub, X (Twitter) ve Discord önizleme kartı.</small><br /><br />
-      <a href="assets/social-preview.png"><code>assets/social-preview.png</code></a>
-    </td>
-    <td width="25%" align="center" bgcolor="#090E17">
-      <img src="desktop/src-tauri/icons/icon-inactive.png" width="110" alt="Anticore Çevrimdışı Amblemi" /><br /><br />
-      <b>İnaktif / Çevrimdışı Durumu</b><br />
-      <small>DPI motoru durdurulduğunda tray alanında taktik kırmızı uyarı çekirdeği.</small><br /><br />
-      <a href="desktop/src-tauri/icons/icon-inactive.png"><code>icon-inactive.png</code></a>
-    </td>
-  </tr>
-</table>
+Hayır. Anticore oyun dosyalarına, oyun süreçlerinin belleğine veya oyun sunucu paketlerine müdahale etmez. Yalnızca HTTP/HTTPS TCP bağlantılarının ilk paketini parçalayarak hedef sunucuya doğrudan ulaştırır.
+
+</details>
+
+<details>
+<summary><strong>2. Antivirüs yazılımları WinDivert nedeniyle neden uyarı verebilir?</strong></summary>
+
+Anticore Windows'ta açık kaynaklı `WinDivert` paket yakalama sürücüsünü kullanır. Çekirdek düzeyinde ağ paketi yönlendiren tüm araçlar (Wireshark, GoodbyeDPI vb.) gibi bazı güvenlik yazılımları sezgisel uyarı üretebilir. Tüm kaynak kodu herkese açıktır ve sürüm ikilileri Minisign ile imzalanmıştır.
+
+</details>
+
+<details>
+<summary><strong>3. Windows ve macOS üzerinde neden yönetici yetkisi gerekiyor?</strong></summary>
+
+Windows'ta `.sys` çekirdek ağ sürücüsü yüklemek, macOS'ta ise `utun` tünel arayüzü ve `pfctl` kurallarını yönetmek işletim sistemi güvenliği gereği yönetici/root yetkisi ister. Android istemcisi ise standart `VpnService` izni ile root gerektirmeden çalışır.
+
+</details>
+
+<details>
+<summary><strong>4. Mobil cihazlarda (Android / iOS) nasıl kullanılır?</strong></summary>
+
+Android cihazlar için [Anticore-v0.4.1.apk](https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore-v0.4.1.apk) uygulamasını doğrudan kurup root olmadan çalıştırabilirsiniz. Masaüstü uygulamasındaki eski ağ paylaşımı / Hotspot arayüzü `v0.4.0` sürümünde kaldırılmıştır; yerel SOCKS5 köprüsü yalnızca Android tüneli içinde dahili olarak kullanılır.
+
+</details>
+
+<details>
+<summary><strong>5. Discord "Starting..." döngüsünde kalıyor veya bir site açılmıyorsa ne yapmalıyım?</strong></summary>
+
+Discord için **Ağ Onarımı** sekmesinden güvenli DNS uygulama ve ağ yığınını yenileme araçlarını çalıştırın. `v0.4.1` ile birlikte **Test Merkezi** ekranındaki son hata alan siteler kartından el sıkışma hatası veren bir alan adını tek tıkla muafiyet (`passthrough`) listesine ekleyebilirsiniz.
+
+</details>
 
 ---
 
-## Lisans ve Yasal Bildirim
+## 10. Marka Varlıkları, Mülkiyet ve Lisans
 
-Bu proje [MIT Lisansı](LICENSE) altında açık kaynak olarak sunulmaktadır.
+| Varlık | Özellik | Dosya |
+| :--- | :--- | :--- |
+| **3D Taktik Kalkan Amblemi** | `1024x1024` şeffaf PNG kuantum çekirdek amblemi | [`assets/anticore-3d-logo-transparent.png`](assets/anticore-3d-logo-transparent.png) |
+| **GitHub Başlık Afişi (TR / EN)** | `1920x840` yüksek çözünürlüklü PNG ve SVG vektör başlıklar | [`assets/banner.png`](assets/banner.png) · [`assets/banner-en.png`](assets/banner-en.png) · [`assets/banner.svg`](assets/banner.svg) |
+| **Sosyal Önizleme Kartı** | `1280x640` OpenGraph önizleme görseli | [`assets/social-preview.png`](assets/social-preview.png) |
+| **Çevrimdışı Durum İkonu** | Motor pasifken tepside kullanılan ikincil ikon | [`desktop/src-tauri/icons/icon-inactive.png`](desktop/src-tauri/icons/icon-inactive.png) |
 
-- **WinDivert:** [LGPLv3](https://reqrypt.org/windivert.html) lisansına sahip bağımsız ağ filtreleme sürücüsüdür; dinamik bağlantı ile harici olarak yüklenir.
-- **WebView2:** Microsoft Corporation mülkiyetindedir.
-- **Yasal Sorumluluk:** Anticore; ağ performansı analizi, kişisel veri mahremiyeti, ağ tarafsızlığı ve paket bütünlüğü ilkeleri doğrultusunda geliştirilmiştir. Kullanıcıların yerel yasal düzenlemelere uygun hareket etmesi kendi sorumluluğundadır.
-
-<div align="center">
-  <br />
-  <sub>Kod mimarisi ve fikri haklar istisnasız <b>Monolith Works</b>'e aittir. Resmi açık kaynak dağıtım kanalı <b>MonarchDevLab</b>'dir.</sub>
-  <br />
-  <br />
-</div>
+- **Mühendislik ve Mülkiyet:** **Monolith Works** (`info@monolithworks.com.tr`)
+- **Açık Kaynak Dağıtım Kanalı:** **MonarchDevLab** (`https://github.com/MonarchDevLab/Anticore`)
+- **Lisans:** Anticore kaynak kodu [MIT Lisansı](LICENSE) ile lisanslanmıştır. Değişiklik geçmişi için [CHANGELOG.md](CHANGELOG.md), üçüncü taraf bileşen bildirimleri (`WinDivert` LGPLv3/GPLv2, `WebView2`, Rust/npm crate lisansları) için [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) dosyalarına bakın.
