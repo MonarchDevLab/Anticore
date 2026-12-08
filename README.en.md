@@ -1,7 +1,7 @@
 <div align="center">
 
 <p align="center">
-  <img src="assets/banner.png?v=0.4.0-3d" alt="ANTICORE - Zero-Loss DPI Circumvention Suite" width="100%" style="max-width: 880px;" />
+  <img src="assets/banner.png?v=0.4.1-3d" alt="ANTICORE - Zero-Loss DPI Circumvention Suite" width="100%" style="max-width: 880px;" />
 </p>
 
 # ANTICORE
@@ -69,7 +69,7 @@
 
 ---
 
-## Download Options (v0.4.0)
+## Download Options (v0.4.1)
 
 All distribution binaries are built cleanly, stripped of developer workstation paths (Zero Leakage), and verified via Minisign.
 
@@ -96,13 +96,13 @@ All distribution binaries are built cleanly, stripped of developer workstation p
   <tbody>
     <tr>
       <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anticore.exe"><img src="https://img.shields.io/badge/DOWNLOAD_.EXE-17.6_MB-20ffa0?style=for-the-badge&labelColor=08090D" alt="Download EXE" /></a>
+        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore.exe"><img src="https://img.shields.io/badge/DOWNLOAD_.EXE-17.6_MB-20ffa0?style=for-the-badge&labelColor=08090D" alt="Download EXE" /></a>
       </td>
       <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anticore_0.4.0_x64-setup.exe"><img src="https://img.shields.io/badge/DOWNLOAD_.EXE-4.79_MB-20f2ff?style=for-the-badge&labelColor=08090D" alt="Download EXE" /></a>
+        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64-setup.exe"><img src="https://img.shields.io/badge/DOWNLOAD_.EXE-4.79_MB-20f2ff?style=for-the-badge&labelColor=08090D" alt="Download EXE" /></a>
       </td>
       <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anticore_0.4.0_x64_en-US.msi"><img src="https://img.shields.io/badge/DOWNLOAD_.MSI-6.88_MB-FFE600?style=for-the-badge&labelColor=08090D" alt="Download MSI" /></a>
+        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64_en-US.msi"><img src="https://img.shields.io/badge/DOWNLOAD_.MSI-6.88_MB-FFE600?style=for-the-badge&labelColor=08090D" alt="Download MSI" /></a>
       </td>
     </tr>
     <tr>
@@ -118,10 +118,10 @@ All distribution binaries are built cleanly, stripped of developer workstation p
     </tr>
     <tr>
       <td align="center" bgcolor="#161b22">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anticore.exe"><img src="https://img.shields.io/badge/STANDALONE-Anticore.exe_(17.6_MB)-20ffa0?style=flat-square&labelColor=08090D" alt="Anticore.exe" /></a>
+        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore.exe"><img src="https://img.shields.io/badge/STANDALONE-Anticore.exe_(17.6_MB)-20ffa0?style=flat-square&labelColor=08090D" alt="Anticore.exe" /></a>
       </td>
       <td align="center" bgcolor="#161b22">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anticore_0.4.0_x64-setup.exe"><img src="https://img.shields.io/badge/SETUP_INSTALLER-Anticore__0.4.0__x64--setup.exe-20f2ff?style=flat-square&labelColor=08090D" alt="Setup" /></a>
+        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64-setup.exe"><img src="https://img.shields.io/badge/SETUP_INSTALLER-Anticore__0.4.1__x64--setup.exe-20f2ff?style=flat-square&labelColor=08090D" alt="Setup" /></a>
       </td>
       <td align="center" bgcolor="#161b22">
         <a href="https://github.com/MonarchDevLab/Anticore/releases/latest"><img src="https://img.shields.io/badge/ARCHIVE-GitHub_All_Releases-FFFFFF?style=flat-square&labelColor=08090D" alt="All Releases" /></a>
@@ -130,7 +130,7 @@ All distribution binaries are built cleanly, stripped of developer workstation p
   </tbody>
 </table>
 
-### Android Mobile Station (v0.4.0)
+### Android Mobile Station (v0.4.1)
 
 Native DNS & DPI circumvention client for Android (API 26 / Android 8.0+):
 
@@ -152,7 +152,7 @@ Native DNS & DPI circumvention client for Android (API 26 / Android 8.0+):
   <tbody>
     <tr>
       <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anticore-v0.4.0.apk"><img src="https://img.shields.io/badge/DOWNLOAD_.APK-Universal_(Android_8.0+)-20ffa0?style=for-the-badge&labelColor=08090D" alt="Download APK" /></a>
+        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore-v0.4.1.apk"><img src="https://img.shields.io/badge/DOWNLOAD_.APK-Universal_(Android_8.0+)-20ffa0?style=for-the-badge&labelColor=08090D" alt="Download APK" /></a>
       </td>
       <td align="center" valign="middle">
         <img src="https://img.shields.io/badge/SECURITY-NO_ROOT_%E2%80%A2_ZERO_LOG-20f2ff?style=flat-square&labelColor=08090D" alt="No Root" />
@@ -163,7 +163,7 @@ Native DNS & DPI circumvention client for Android (API 26 / Android 8.0+):
 
 <br />
 
-### macOS Distribution & Setup (v0.4.0)
+### macOS Distribution & Setup (v0.4.1)
 
 For macOS (11.0 Big Sur and newer), the native `utun` + `pfctl` core engine and menu bar Quick Panel (`quick-panel`) packages are compiled natively per architecture:
 
@@ -208,34 +208,34 @@ For macOS (11.0 Big Sur and newer), the native `utun` + `pfctl` core engine and 
     </tr>
     <tr>
       <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anticore_0.4.0_arm64.pkg"><img src="https://img.shields.io/badge/DOWNLOAD_.PKG-ARM64_(Installer)-20ffa0?style=for-the-badge&labelColor=08090D" alt="Download PKG ARM64" /></a>
+        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_arm64.pkg"><img src="https://img.shields.io/badge/DOWNLOAD_.PKG-ARM64_(Installer)-20ffa0?style=for-the-badge&labelColor=08090D" alt="Download PKG ARM64" /></a>
       </td>
       <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anticore_0.4.0_x64.pkg"><img src="https://img.shields.io/badge/DOWNLOAD_.PKG-x64_(Installer)-20f2ff?style=for-the-badge&labelColor=08090D" alt="Download PKG Intel x64" /></a>
-      </td>
-    </tr>
-    <tr>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anticore_0.4.0_aarch64.dmg"><img src="https://img.shields.io/badge/DOWNLOAD_.DMG-ARM64_(Disk_Image)-20ffa0?style=flat-square&labelColor=08090D" alt="Download DMG ARM64" /></a>
-      </td>
-      <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anticore_0.4.0_x64.dmg"><img src="https://img.shields.io/badge/DOWNLOAD_.DMG-x64_(Disk_Image)-20f2ff?style=flat-square&labelColor=08090D" alt="Download DMG Intel x64" /></a>
+        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64.pkg"><img src="https://img.shields.io/badge/DOWNLOAD_.PKG-x64_(Installer)-20f2ff?style=for-the-badge&labelColor=08090D" alt="Download PKG Intel x64" /></a>
       </td>
     </tr>
     <tr>
       <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anticore_aarch64.app.tar.gz"><img src="https://img.shields.io/badge/STANDALONE_.APP-Anticore__aarch64.app.tar.gz-20ffa0?style=flat-square&labelColor=08090D" alt="App ARM64" /></a>
+        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_aarch64.dmg"><img src="https://img.shields.io/badge/DOWNLOAD_.DMG-ARM64_(Disk_Image)-20ffa0?style=flat-square&labelColor=08090D" alt="Download DMG ARM64" /></a>
       </td>
       <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anticore_x64.app.tar.gz"><img src="https://img.shields.io/badge/STANDALONE_.APP-Anticore__x64.app.tar.gz-20f2ff?style=flat-square&labelColor=08090D" alt="App x64" /></a>
+        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64.dmg"><img src="https://img.shields.io/badge/DOWNLOAD_.DMG-x64_(Disk_Image)-20f2ff?style=flat-square&labelColor=08090D" alt="Download DMG Intel x64" /></a>
       </td>
     </tr>
     <tr>
       <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/anticore-cli-macos-arm64-0.4.0.tar.gz"><img src="https://img.shields.io/badge/CLI_&_DAEMON-anticore--cli--arm64.tar.gz-FFE600?style=flat-square&labelColor=08090D" alt="CLI ARM64" /></a>
+        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_aarch64.app.tar.gz"><img src="https://img.shields.io/badge/STANDALONE_.APP-Anticore__aarch64.app.tar.gz-20ffa0?style=flat-square&labelColor=08090D" alt="App ARM64" /></a>
       </td>
       <td align="center" valign="middle">
-        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/anticore-cli-macos-x64-0.4.0.tar.gz"><img src="https://img.shields.io/badge/CLI_&_DAEMON-anticore--cli--x64.tar.gz-FFE600?style=flat-square&labelColor=08090D" alt="CLI x64" /></a>
+        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_x64.app.tar.gz"><img src="https://img.shields.io/badge/STANDALONE_.APP-Anticore__x64.app.tar.gz-20f2ff?style=flat-square&labelColor=08090D" alt="App x64" /></a>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" valign="middle">
+        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/anticore-cli-macos-arm64-0.4.1.tar.gz"><img src="https://img.shields.io/badge/CLI_&_DAEMON-anticore--cli--arm64.tar.gz-FFE600?style=flat-square&labelColor=08090D" alt="CLI ARM64" /></a>
+      </td>
+      <td align="center" valign="middle">
+        <a href="https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/anticore-cli-macos-x64-0.4.1.tar.gz"><img src="https://img.shields.io/badge/CLI_&_DAEMON-anticore--cli--x64.tar.gz-FFE600?style=flat-square&labelColor=08090D" alt="CLI x64" /></a>
       </td>
     </tr>
     <tr>
@@ -260,10 +260,10 @@ Download and install the native `.pkg` package via Terminal using macOS built-in
 
 ```bash
 # Apple Silicon Mac (M1 / M2 / M3 / M4)
-curl -LO https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anticore_0.4.0_arm64.pkg && sudo installer -pkg Anticore_0.4.0_arm64.pkg -target /
+curl -LO https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_arm64.pkg && sudo installer -pkg Anticore_0.4.1_arm64.pkg -target /
 
 # Intel-Based Mac
-curl -LO https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anticore_0.4.0_x64.pkg && sudo installer -pkg Anticore_0.4.0_x64.pkg -target /
+curl -LO https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.1/Anticore_0.4.1_x64.pkg && sudo installer -pkg Anticore_0.4.1_x64.pkg -target /
 ```
 
 > [!IMPORTANT]
@@ -287,19 +287,19 @@ curl -LO https://github.com/MonarchDevLab/Anticore/releases/download/v0.4.0/Anti
 
 | Package File | Size | SHA-256 Checksum |
 |---|:---:|---|
-| `Anticore_0.4.0_x64-setup.exe` | 4.71 MB | `4AD57922DA2002B410E083CD0EA8E9545D14A020FB37360A2CD2151528821A72` |
-| `Anticore.exe` / `anticore-desktop.exe` (Standalone GUI) | 17.61 MB | `84D2F2B88887B209E3B122FEF8171C280722AC0B2274829A675346A95CE52A83` |
-| `Anticore_0.4.0_x64_en-US.msi` | 6.74 MB | `32725BDC2AE266D9BA3AF14BFCDDA3BC8F18A8C0A9874D81BBA7C817DB168506` |
-| `Anticore_0.4.0_x64-portable.zip` | 6.90 MB | `7AFD1C0F33EB8C4D5752AE48EC22EFFDDB459E40BDFBC450460FE349C1504816` |
-| `Anticore-v0.4.0.apk` (Android Universal) | 47.29 MB | `9F6478A01D2186EA45D9C91857016546A527EAD744138AED5135527DB0749C3F` |
-| `Anticore_0.4.0_arm64.pkg` | 7.66 MB | `D4EF4117FCADD4BB1ED8711C2BBE747D409C6818F1EB32BAE63377C64303CD29` |
-| `Anticore_0.4.0_aarch64.dmg` | 8.64 MB | `32DA99AD8531E7E7965F966BFF59FB989D57A3183CF7762F75FE58EABCC23B71` |
-| `Anticore_0.4.0_x64.pkg` | 7.96 MB | `45B2765215F5A172C9CB8F1BE6B2851548A073CDEAADF1061F95D51018057716` |
-| `Anticore_0.4.0_x64.dmg` | 8.88 MB | `7FFEEF68B0C5235ED9469B5EE512EAD98C41ACCFFB3ADFC8ADD8DCF2407D82A7` |
+| `Anticore_0.4.1_x64-setup.exe` | 4.73 MB | `A6C13E48BA09882A3F37CDD99153658A4C993BEBFB98C14992A5A8A3E622BB1F` |
+| `Anticore.exe` / `anticore-desktop.exe` (Standalone GUI) | 17.29 MB | `918221CD29D0C23B5169968C8608D113DBFB725ABE6001599DA073F8FF0D7FD2` |
+| `Anticore_0.4.1_x64_en-US.msi` | 6.78 MB | `B85762AE85EBEF9ECDC21222F514082CC22B04B19D75C1762363E96B57FFDBFC` |
+| `Anticore_0.4.1_x64-portable.zip` | 6.94 MB | `E5BA59BF71AEA969696AEC4F6299E85CE5F1D3E1F2E783C933A044466B730D18` |
+| `Anticore-v0.4.1.apk` (Android Universal) | 47.73 MB | `A72A0AC533C262187E255BFE185D3E9F502D110500676E8A710BD8DC9C812D3D` |
+| `Anticore_0.4.1_arm64.pkg` | 7.69 MB | `8D0D182C747DD79FA747A98CAFF582D0DF9F1C12B95FCDCAC5E7A3C6DC998BF5` |
+| `Anticore_0.4.1_aarch64.dmg` | 8.66 MB | `2F0BDE6009D463FE38996F030FD195FBDE5166CFF8A56330C45D9CF5D8DF8094` |
+| `Anticore_0.4.1_x64.pkg` | 7.99 MB | `C9051B9F9A009B269A264135BD080B67901BC08EC702AB67C48667E7FA246A4B` |
+| `Anticore_0.4.1_x64.dmg` | 8.91 MB | `D44110315B4019061A36BD646E44266D5920BF3462B78CCCF84E1F40E6C2F949` |
 
 ```powershell
 # Verify downloaded package via PowerShell:
-Get-FileHash .\Anticore_0.4.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Anticore_0.4.1_x64-setup.exe -Algorithm SHA256
 ```
 </details>
 
@@ -536,7 +536,7 @@ flowchart TD
         TCPIP["Windows TCP/IP Network Stack"]
     end
 
-    subgraph AnticoreEngine["ANTICORE v0.4.0 (Rust Engine)"]
+    subgraph AnticoreEngine["ANTICORE v0.4.1 (Rust Engine)"]
         WD["WinDivert Kernel Driver"]
         Check{"Target Hostname in\nActive Blacklist?"}
         Manip["Surgical TLS SNI Split\n+ Low-TTL Decoy Injection (TTL=4)"]
@@ -735,7 +735,7 @@ Common ISP Deep Packet Inspection implementations and Anticore's calibrated miti
       <th width="19%" align="center">GoodbyeDPI</th>
       <th width="19%" align="center">SplitWire</th>
       <th width="19%" align="center">
-        <img src="https://img.shields.io/badge/ANTICORE-v0.4.0-20ffa0?style=flat-square&labelColor=08090D" alt="Anticore v0.4.0" />
+        <img src="https://img.shields.io/badge/ANTICORE-v0.4.1-20ffa0?style=flat-square&labelColor=08090D" alt="Anticore v0.4.1" />
       </th>
     </tr>
   </thead>
@@ -844,7 +844,7 @@ Control your network protection instantly without opening the main workspace win
   <thead>
     <tr>
       <th width="50%" align="left">
-        <img src="https://img.shields.io/badge/TRAY_COCKPIT-ANTICORE_v0.4.0_LIVE_COMMAND-161b22?style=flat-square" alt="Tray Cockpit" />
+        <img src="https://img.shields.io/badge/TRAY_COCKPIT-ANTICORE_v0.4.1_LIVE_COMMAND-161b22?style=flat-square" alt="Tray Cockpit" />
       </th>
       <th width="50%" align="right">
         <img src="https://img.shields.io/badge/ENGINE-PROTECTION_ACTIVE-20ffa0?style=flat-square&labelColor=08090D" alt="Status Active" /> &nbsp;
@@ -1003,7 +1003,7 @@ Official distribution binaries can be verified using Minisign and the project pu
     <tr>
       <td colspan="2">
         <b>Verification Procedure (PowerShell / Bash):</b><br />
-        <code>minisign -Vm Anticore_0.4.0_x64-setup.exe -p anticore.key.pub</code>
+        <code>minisign -Vm Anticore_0.4.1_x64-setup.exe -p anticore.key.pub</code>
       </td>
     </tr>
   </tbody>
@@ -1067,7 +1067,7 @@ The Anticore brand identity represents a tactical cybernetic shield integrated w
       <a href="assets/anticore-3d-logo-transparent.png"><code>anticore-3d-logo-transparent.png</code></a>
     </td>
     <td width="25%" align="center" bgcolor="#090E17">
-      <img src="assets/banner.png?v=0.4.0-3d" width="220" alt="Anticore Retina Banner" /><br /><br />
+      <img src="assets/banner.png?v=0.4.1-3d" width="220" alt="Anticore Retina Banner" /><br /><br />
       <b>Ultra-HD Retina Banner</b><br />
       <small>1760x560 px, high-DPI optimized official repository header.</small><br /><br />
       <a href="assets/banner.png"><code>assets/banner.png</code></a>

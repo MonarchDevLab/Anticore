@@ -6,7 +6,7 @@
 set -euo pipefail
 
 REPO="MonarchDevLab/Anticore"
-FALLBACK_TAG="v0.4.0"
+FALLBACK_TAG="v0.4.1"
 
 echo "=========================================================="
 echo "    ANTICORE - macOS Hizli Kurulum Motoru"
