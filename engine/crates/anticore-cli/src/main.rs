@@ -532,6 +532,7 @@ fn live_loop_macos(
     use std::sync::Arc;
 
     println!("[*] macOS utun ve pfctl motoru yükleniyor (root yetkisi gerekir)...");
+    anticore_transport_macos::pfctl::clear_rules_on_termination();
     let transport = UtunTransport::open(pasif_savunma, quic_engelle)?;
 
     if pasif_savunma {
