@@ -70,6 +70,7 @@ pub struct Interface {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Settings {
+    /// Keyed by interface id on Windows and by network service name on macOS.
     pub interfaces: BTreeMap<String, Interface>,
     pub doh: Doh,
 }
@@ -295,6 +296,57 @@ pub fn read_settings() -> Result<Settings, String> {
     Ok(settings)
 }
 
+/// Enabled services from `networksetup -listallnetworkservices`. The first line
+/// is an explanation and disabled services start with an asterisk.
+#[cfg(any(target_os = "macos", test))]
+fn parse_network_services(output: &str) -> Vec<String> {
+    output
+        .lines()
+        .skip(1)
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('*'))
+        .map(str::to_string)
+        .collect()
+}
+
+/// Combines `-getdnsservers`, which prints a sentence when none are set, with `-getinfo`.
+#[cfg(any(target_os = "macos", test))]
+fn parse_network_service(dns: &str, info: &str) -> Interface {
+    let servers = dns.lines().filter_map(|line| line.trim().parse::<IpAddr>().ok());
+    let (v4, v6) = servers.partition(|ip| ip.is_ipv4());
+    Interface { v4, v6, dhcp: !info.contains("Manual Configuration") }
+}
+
+#[cfg(target_os = "macos")]
+fn networksetup(args: &[&str]) -> Result<String, String> {
+    let output = std::process::Command::new("/usr/sbin/networksetup")
+        .args(args)
+        .output()
+        .map_err(|e| format!("Ağ servisleri okunamadı: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("Ağ servisleri okunamadı: {}", String::from_utf8_lossy(&output.stderr)));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+#[cfg(target_os = "macos")]
+pub fn network_services() -> Result<Vec<String>, String> {
+    networksetup(&["-listallnetworkservices"]).map(|output| parse_network_services(&output))
+}
+
+#[cfg(target_os = "macos")]
+pub fn read_settings() -> Result<Settings, String> {
+    let mut settings = Settings::default();
+    for service in network_services()? {
+        let interface = parse_network_service(
+            &networksetup(&["-getdnsservers", &service])?,
+            &networksetup(&["-getinfo", &service])?,
+        );
+        settings.interfaces.insert(service, interface);
+    }
+    Ok(settings)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -403,6 +455,20 @@ mod tests {
         assert_eq!(backup.doh_to_restore(&ours), Some(original.clone()));
         assert_eq!(backup.doh_to_restore(&Settings { doh: original, ..Default::default() }), None);
         assert_eq!(Backup::default().doh_to_restore(&ours), Some(Doh::default()));
+    }
+
+    #[test]
+    fn parses_macos_network_services() {
+        let list = "An asterisk (*) denotes that a network service is disabled.\nWi-Fi\n*Old VPN\nUSB 10/100 LAN\n";
+        assert_eq!(parse_network_services(list), ["Wi-Fi", "USB 10/100 LAN"]);
+        assert_eq!(
+            parse_network_service("There aren't any DNS Servers set on Wi-Fi.\n", "DHCP Configuration\nIP address: 192.168.1.5\n"),
+            interface("", "", true)
+        );
+        assert_eq!(
+            parse_network_service("192.168.1.2\nfd00::53\n", "Manual Configuration\nIP address: 192.168.1.5\n"),
+            interface("192.168.1.2", "fd00::53", false)
+        );
     }
 
     #[test]
