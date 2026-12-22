@@ -70,6 +70,15 @@ impl Blacklist {
     }
 }
 
+/// Created in the data folder to ask a detached engine to stop. The engine then
+/// drains captured packets, which killing the process would drop.
+pub const STOP_REQUEST_FILE: &str = "detached.stop";
+
+/// True when a stop was requested. The request is removed.
+pub fn take_stop_request(data_dir: &Path) -> bool {
+    std::fs::remove_file(data_dir.join(STOP_REQUEST_FILE)).is_ok()
+}
+
 fn parse_domains(text: &str) -> HashSet<String> {
     text.lines()
         .map(str::trim)
@@ -336,6 +345,17 @@ civitai.work
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stop_request_is_taken_once() {
+        let dir = std::env::temp_dir().join(format!("anticore-stop-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(!take_stop_request(&dir));
+        std::fs::write(dir.join(STOP_REQUEST_FILE), "").unwrap();
+        assert!(take_stop_request(&dir));
+        assert!(!take_stop_request(&dir));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn exemption_precedence() {

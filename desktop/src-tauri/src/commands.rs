@@ -1,7 +1,7 @@
 //! IPC komutları: arayüz <-> motor köprüsü.
 
 use std::sync::atomic::Ordering;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
@@ -912,6 +912,21 @@ pub fn detached_stop_sync(app: AppHandle) -> Result<(), String> {
 
         #[cfg(windows)]
         {
+            // Ask first so that captured packets are sent on. An engine from an
+            // older release ignores the request and is ended below.
+            let request = app_dir(&app).join(anticore_core::config::STOP_REQUEST_FILE);
+            if std::fs::write(&request, "").is_ok() {
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+                while std::time::Instant::now() < deadline && is_detached_running(&app) {
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                }
+                let _ = std::fs::remove_file(&request);
+            }
+            if !is_detached_running(&app) {
+                invalidate_bg_status_cache();
+                app.emit("log", "[*] bağımsız motor durduruldu".to_string()).ok();
+                return Ok(());
+            }
             let out = silent_command("taskkill")
                 .args(["/PID", &pid.to_string(), "/F"])
                 .output()
@@ -4036,8 +4051,7 @@ pub async fn install_update_direct(
             }
 
             // Motoru ve çalışan alt servisleri zarifçe kapat
-            let engine = app.state::<Engine>();
-            let _ = prepare_for_update(app.clone(), engine);
+            let _ = prepare_for_update(app.clone());
 
             #[cfg(windows)]
             {
@@ -4491,22 +4505,44 @@ pub fn hide_quick_panel(app: AppHandle) {
     }
 }
 
+/// True when the driver image lies inside `dir`. Other tools load the same
+/// WinDivert driver from their own folders.
+#[cfg(windows)]
+fn is_driver_inside(image_path: &str, dir: &Path) -> bool {
+    let image = image_path.trim_start_matches(r"\??\").to_lowercase();
+    let dir = dir.to_string_lossy().to_lowercase();
+    Path::new(&image).starts_with(Path::new(&dir))
+}
+
+/// Unloads the WinDivert driver if it was loaded from our folder, so that an
+/// update can replace the file.
+#[cfg(windows)]
+fn stop_own_driver() {
+    let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) else {
+        return;
+    };
+    let image = windows_registry::LOCAL_MACHINE
+        .open("SYSTEM\\CurrentControlSet\\Services\\WinDivert")
+        .and_then(|key| key.get_string("ImagePath"))
+        .unwrap_or_default();
+    if is_driver_inside(&image, &dir) {
+        let _ = silent_command("net").args(["stop", "WinDivert"]).status();
+    }
+}
+
+/// Stops every Anticore component so that its files can be replaced.
 #[tauri::command]
-pub fn prepare_for_update(app: AppHandle, engine: tauri::State<Engine>) -> Result<(), String> {
-    // 1. Çalışan motoru durdur
-    if engine.running.load(Ordering::SeqCst) {
-        let _ = stop_engine_sync(app.clone());
+pub fn prepare_for_update(app: AppHandle) -> Result<(), String> {
+    // 1. Panel motoru, bağımsız motor ve servis
+    if let Err(error) = stop_engine_sync(app.clone()) {
+        app.emit("log", format!("[!] {error}")).ok();
     }
 
-    // 2. Windows: Bağımsız süreçleri, servisleri ve sürücüleri temizle
+    // 2. Windows: kaydı olmayan motor süreci ve kendi sürücümüz
     #[cfg(windows)]
     {
         let _ = silent_command("taskkill").args(["/F", "/IM", "anticore-cli.exe"]).status();
-        let _ = silent_command("taskkill").args(["/F", "/IM", "goodbyedpi.exe"]).status();
-        let _ = silent_command("taskkill").args(["/F", "/IM", "winws.exe"]).status();
-        let _ = silent_command("net").args(["stop", "AnticoreService"]).status();
-        let _ = silent_command("net").args(["stop", "WinDivert"]).status();
-        let _ = silent_command("net").args(["stop", "WinDivert14"]).status();
+        stop_own_driver();
     }
 
     // 3. macOS: LaunchDaemon servisini ve arka plan cli süreçlerini sonlandır, pf kurallarını temizle
@@ -4524,9 +4560,16 @@ pub fn prepare_for_update(app: AppHandle, engine: tauri::State<Engine>) -> Resul
     Ok(())
 }
 
+/// Leaves the installed service, a detached engine and other tools running:
+/// the user started them to work without the panel.
 #[tauri::command]
-pub fn exit_app(app: AppHandle, engine: tauri::State<Engine>) {
-    let _ = prepare_for_update(app.clone(), engine);
+pub fn exit_app(app: AppHandle) {
+    let _ = app.state::<Engine>().stop();
+    // On macOS the panel's own engine is a separate root process.
+    #[cfg(target_os = "macos")]
+    if is_detached_running(&app) {
+        let _ = detached_stop_sync(app.clone());
+    }
     app.exit(0);
 }
 
@@ -5383,6 +5426,17 @@ mod tests {
         verify_minisign(pubkey, &sig, &data).expect("yayınlanmış paket doğrulanmalı");
         data[100] ^= 0xFF;
         assert!(verify_minisign(pubkey, &sig, &data).is_err(), "değiştirilmiş paket reddedilmeli");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn only_our_own_driver_is_stopped() {
+        let ours = Path::new(r"C:\Program Files\Anticore");
+        assert!(is_driver_inside(r"\??\C:\Program Files\Anticore\WinDivert64.sys", ours));
+        assert!(is_driver_inside(r"\??\c:\program files\anticore\bin\WinDivert64.sys", ours));
+        assert!(!is_driver_inside(r"\??\C:\GoodbyeDPI\x86_64\WinDivert64.sys", ours));
+        assert!(!is_driver_inside(r"\??\C:\Program Files\Anticore Other\WinDivert64.sys", ours));
+        assert!(!is_driver_inside("", ours));
     }
 
     #[test]

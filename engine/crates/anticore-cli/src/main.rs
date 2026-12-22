@@ -292,6 +292,7 @@ fn live_loop(
     let touched = Arc::new(AtomicU64::new(0));
     let passthrough = Arc::new(AtomicU64::new(0));
     let stop_sync = Arc::new(AtomicBool::new(false));
+    let stop_requested = Arc::new(AtomicBool::new(false));
 
     let sync_worker = data_dir.map(|dir| {
         let stats_path = dir.join("detached-stats.json");
@@ -302,6 +303,11 @@ fn live_loop(
         let touched_c = touched.clone();
         let pass_c = passthrough.clone();
         let stop_c = stop_sync.clone();
+        // The service is stopped through the service manager instead.
+        let detached = stop_flag.is_none().then(|| (dir.to_path_buf(), stop_requested.clone(), wd.clone()));
+        if let Some((dir, ..)) = &detached {
+            anticore_core::config::take_stop_request(dir); // left over from an earlier run
+        }
 
         let initial_json = serde_json::json!({
             "profile_id": profile,
@@ -321,6 +327,14 @@ fn live_loop(
                 std::thread::sleep(std::time::Duration::from_millis(500));
                 if stop_c.load(Ordering::Relaxed) {
                     break;
+                }
+                if let Some((dir, requested, capture)) = &detached {
+                    if anticore_core::config::take_stop_request(dir) {
+                        requested.store(true, Ordering::SeqCst);
+                        if let Err(error) = capture.shutdown() {
+                            eprintln!("{error}");
+                        }
+                    }
                 }
                 let s = seen_c.load(Ordering::Relaxed);
                 let t = touched_c.load(Ordering::Relaxed);
@@ -351,7 +365,9 @@ fn live_loop(
     let mut send_failures = SendFailures::default();
     loop {
         let Some((n, addr)) = wd.recv(&mut buf) else {
-            if stop_flag.is_some_and(|stop| stop.load(std::sync::atomic::Ordering::SeqCst)) {
+            if stop_requested.load(Ordering::SeqCst)
+                || stop_flag.is_some_and(|stop| stop.load(std::sync::atomic::Ordering::SeqCst))
+            {
                 break;
             }
             consecutive_errors += 1;
