@@ -535,6 +535,19 @@ async fn handle_client_inner(
     }
 }
 
+/// Covers three SYN retries. The system default keeps an unreachable target
+/// waiting for a minute or more, and every wait holds two sockets.
+const CONNECT_LIMIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+async fn within<T>(
+    limit: std::time::Duration,
+    attempt: impl std::future::Future<Output = std::io::Result<T>>,
+) -> std::io::Result<T> {
+    tokio::time::timeout(limit, attempt)
+        .await
+        .unwrap_or_else(|_| Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "bağlantı zaman aşımı")))
+}
+
 /// Güvenli soket bağlantı kurucu: soketi oluşturur, Android'de protect çağırır ve hedefe bağlanır.
 async fn connect_to_addr(addr: SocketAddr) -> Result<TcpStream, std::io::Error> {
     let socket = match addr {
@@ -549,7 +562,14 @@ async fn connect_to_addr(addr: SocketAddr) -> Result<TcpStream, std::io::Error> 
         protect_raw_fd(fd);
     }
 
-    socket.connect(addr).await
+    // Finds connections that died silently, for example after switching networks.
+    // Rare probes on purpose: each one wakes the radio of a phone.
+    let keepalive = socket2::TcpKeepalive::new()
+        .with_time(std::time::Duration::from_secs(300))
+        .with_interval(std::time::Duration::from_secs(30));
+    let _ = socket2::SockRef::from(&socket).set_tcp_keepalive(&keepalive);
+
+    within(CONNECT_LIMIT, socket.connect(addr)).await
 }
 
 /// Hedefe bağlanırken yerel sistem DNS zehirlemesine (0.0.0.0 vb.) karşı güvenli genel DNS yedekli bağlantı kurucu.
@@ -1693,6 +1713,19 @@ fn compute_tls_split_cuts(
     cuts
 }
 
+/// Why the client-to-server direction stopped.
+enum UploadEnd {
+    ClientLost,
+    /// The download direction sees the same failure and reports it.
+    ServerLost,
+}
+
+impl From<std::io::Error> for UploadEnd {
+    fn from(_: std::io::Error) -> Self {
+        Self::ServerLost
+    }
+}
+
 /// İstemci ile hedef sunucu arasında iki yönlü şeffaf veri transferi ve DPI bypass koruması.
 async fn tunnel_bidirectional(
     client: &mut TcpStream,
@@ -1711,11 +1744,10 @@ async fn tunnel_bidirectional(
     let split_dom_c = split_tls_domain.clone();
     let c_to_o = async move {
         let mut buf = vec![0u8; 16384];
-        let mut total = 0u64;
         let mut first_packet = true;
 
         loop {
-            let mut n = c_read.read(&mut buf).await?;
+            let mut n = c_read.read(&mut buf).await.map_err(|_| UploadEnd::ClientLost)?;
             if n == 0 {
                 break;
             }
@@ -1831,12 +1863,11 @@ async fn tunnel_bidirectional(
                 o_write.write_all(&buf[..n]).await?;
             }
 
-            total += n as u64;
             stats_c.bytes_transferred.fetch_add(n as u64, Ordering::Relaxed);
             stats_c.on_client_bytes(client_ip, n as u64);
         }
         o_write.shutdown().await?;
-        Ok::<u64, std::io::Error>(total)
+        Ok::<(), UploadEnd>(())
     };
 
     let stats_o = stats.clone();
@@ -1847,10 +1878,15 @@ async fn tunnel_bidirectional(
         let mut total = 0u64;
         let mut got_server_hello = false;
         let mut saw_fatal_tls_alert = false;
+        let mut broken = false;
 
         loop {
             let n = match o_read.read(&mut buf).await {
-                Ok(0) | Err(_) => break,
+                Ok(0) => break,
+                Err(_) => {
+                    broken = true;
+                    break;
+                }
                 Ok(n) => n,
             };
             if !got_server_hello {
@@ -1861,6 +1897,7 @@ async fn tunnel_bidirectional(
                 }
             }
             if c_write.write_all(&buf[..n]).await.is_err() {
+                broken = true;
                 break;
             }
             total += n as u64;
@@ -1882,11 +1919,21 @@ async fn tunnel_bidirectional(
             }
         }
 
-        c_write.shutdown().await?;
-        Ok::<u64, std::io::Error>(total)
+        if broken || c_write.shutdown().await.is_err() {
+            return Err(());
+        }
+        Ok(())
     };
 
-    let _ = tokio::join!(c_to_o, o_to_c);
+    // A clean end of one direction is a half-close and the other one continues.
+    // A broken connection ends both, or its sockets would stay open for good.
+    let upload = async {
+        match c_to_o.await {
+            Err(UploadEnd::ClientLost) => Err(()),
+            Ok(()) | Err(UploadEnd::ServerLost) => Ok(()),
+        }
+    };
+    let _ = tokio::try_join!(upload, o_to_c);
     Ok(())
 }
 
@@ -2109,6 +2156,87 @@ mod tests {
         let len = poisoned_resp.len();
         poisoned_resp[len - 4..].copy_from_slice(&[0, 0, 0, 0]);
         assert!(parse_dns_a_response(&poisoned_resp).is_err());
+    }
+
+    /// Returns (our end, the end handed to the tunnel).
+    async fn tcp_pair() -> (TcpStream, TcpStream) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let near = TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
+        (near, listener.accept().await.unwrap().0)
+    }
+
+    /// Runs a tunnel between the returned application and server sockets.
+    async fn spawn_tunnel() -> (TcpStream, TcpStream, tokio::task::JoinHandle<()>) {
+        let (app, mut client) = tcp_pair().await;
+        let (server, outbound) = tcp_pair().await;
+        let runtime = ProxyRuntime {
+            steps: Arc::new(Vec::new()),
+            blacklist: None,
+            all_sites: Arc::new(AtomicBool::new(true)),
+            block_quic: Arc::new(AtomicBool::new(true)),
+            passthrough_domains: Default::default(),
+        };
+        let tunnel = tokio::spawn(async move {
+            let ip = IpAddr::from([127, 0, 0, 1]);
+            let _ = tunnel_bidirectional(&mut client, outbound, &Arc::default(), ip, runtime).await;
+        });
+        (app, server, tunnel)
+    }
+
+    fn reset(stream: TcpStream) {
+        socket2::SockRef::from(&stream).set_linger(Some(std::time::Duration::ZERO)).unwrap();
+    }
+
+    const PATIENCE: std::time::Duration = std::time::Duration::from_secs(5);
+
+    #[tokio::test]
+    async fn unanswered_connect_gives_up() {
+        let never = std::future::pending::<std::io::Result<()>>();
+        let error = within(std::time::Duration::from_millis(20), never).await.unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
+        assert!(within(PATIENCE, async { Ok(()) }).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn outgoing_connections_use_keepalive() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let stream = connect_to_addr(listener.local_addr().unwrap()).await.unwrap();
+        assert!(socket2::SockRef::from(&stream).keepalive().unwrap());
+    }
+
+    #[tokio::test]
+    async fn tunnel_ends_when_the_application_connection_breaks() {
+        let (app, server, tunnel) = spawn_tunnel().await;
+        reset(app);
+        tokio::time::timeout(PATIENCE, tunnel).await.expect("tunnel kept a dead client").unwrap();
+        drop(server);
+    }
+
+    #[tokio::test]
+    async fn tunnel_ends_when_the_server_connection_breaks() {
+        let (app, server, tunnel) = spawn_tunnel().await;
+        reset(server);
+        tokio::time::timeout(PATIENCE, tunnel).await.expect("tunnel kept a dead server").unwrap();
+        drop(app);
+    }
+
+    #[tokio::test]
+    async fn tunnel_keeps_a_normal_half_close_open() {
+        let (mut app, mut server, tunnel) = spawn_tunnel().await;
+        app.write_all(b"request").await.unwrap();
+        app.shutdown().await.unwrap();
+        let mut request = Vec::new();
+        server.read_to_end(&mut request).await.unwrap();
+        assert_eq!(request, b"request");
+
+        // The answer comes well after the application stopped sending.
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        server.write_all(b"late answer").await.unwrap();
+        drop(server);
+        let mut answer = Vec::new();
+        app.read_to_end(&mut answer).await.unwrap();
+        assert_eq!(answer, b"late answer");
+        tokio::time::timeout(PATIENCE, tunnel).await.unwrap().unwrap();
     }
 
     #[tokio::test]

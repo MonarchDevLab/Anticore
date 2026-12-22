@@ -52,6 +52,7 @@ name = "anticore-core"
 version = "0.4.1"
 dependencies = [
  "serde",
+ "socket2",
  "tokio",
 ]
 
