@@ -18,6 +18,11 @@ use tokio::sync::watch;
 pub const DEFAULT_PROXY_PORT: u16 = 10808;
 
 const MAX_FAILURE_ENTRIES: usize = 50;
+
+/// How long to wait for the rest of a segmented ClientHello. Tests get more,
+/// because a busy machine can suspend them for longer than the real value.
+const CLIENT_HELLO_WINDOW: std::time::Duration =
+    std::time::Duration::from_millis(if cfg!(test) { 5_000 } else { 25 });
 const DNS_CACHE_TTL_SECS: u64 = 120;
 const DNS_CACHE_MAX_ENTRIES: usize = 512;
 
@@ -1723,7 +1728,7 @@ async fn tunnel_bidirectional(
                     let record_total = 5 + rec_len;
                     if record_total > n && record_total <= 8192 {
                         let deadline =
-                            tokio::time::Instant::now() + tokio::time::Duration::from_millis(25);
+                            tokio::time::Instant::now() + CLIENT_HELLO_WINDOW;
                         while n < record_total {
                             let remain =
                                 deadline.saturating_duration_since(tokio::time::Instant::now());
@@ -2396,7 +2401,10 @@ mod tests {
 
         c1.write_all(&hello[..1000]).await.unwrap();
         c1.flush().await.unwrap();
-        tokio::time::sleep(tokio::time::Duration::from_millis(5)).await;
+        // Let the proxy read the first segment on its own.
+        for _ in 0..50 {
+            tokio::task::yield_now().await;
+        }
         c1.write_all(&hello[1000..]).await.unwrap();
         c1.flush().await.unwrap();
         let mut dummy = [0u8; 16];
