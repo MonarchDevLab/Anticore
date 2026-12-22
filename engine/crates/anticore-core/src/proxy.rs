@@ -328,6 +328,13 @@ impl LanProxy {
         self.bound_port
     }
 
+    /// False once the accept loop has ended, whatever the reason. Checked
+    /// without a probe connection, which would fail under fd exhaustion and
+    /// inflate the connection counters.
+    pub fn is_alive(&self) -> bool {
+        self.accept_task.as_ref().is_some_and(|task| !task.is_finished())
+    }
+
     async fn bind_listener_with_retry(addr: SocketAddr) -> Result<TcpListener, std::io::Error> {
         let mut last_err = None;
         for attempt in 0..6 {
@@ -372,11 +379,13 @@ impl LanProxy {
 
         let handle = tokio::spawn(async move {
             let mut rx = shutdown_rx;
+            let mut consecutive_errors = 0u32;
             loop {
                 tokio::select! {
                     accept_res = listener.accept() => {
                         match accept_res {
                             Ok((stream, client_addr)) => {
+                                consecutive_errors = 0;
                                 let stats = stats.clone();
                                 let lan_ip = lan_ip.clone();
                                 let runtime = runtime.clone();
@@ -384,7 +393,15 @@ impl LanProxy {
                                     handle_client(stream, client_addr, stats, lan_ip, port, runtime).await;
                                 });
                             }
-                            Err(_) => break,
+                            // Aborted handshakes and fd exhaustion are usually transient.
+                            // Give up after about 5 s so that is_alive() can report it.
+                            Err(_) => {
+                                consecutive_errors += 1;
+                                if consecutive_errors > 100 {
+                                    break;
+                                }
+                                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                            }
                         }
                     }
                     _ = rx.changed() => {
@@ -2149,6 +2166,32 @@ mod tests {
         let len = poisoned_resp.len();
         poisoned_resp[len - 4..].copy_from_slice(&[0, 0, 0, 0]);
         assert!(parse_dns_a_response(&poisoned_resp).is_err());
+    }
+
+    #[tokio::test]
+    async fn is_alive_follows_the_accept_loop() {
+        let mut proxy = LanProxy::new(ProxyConfig {
+            bind_addr: SocketAddr::from(([127, 0, 0, 1], 0)),
+            ..Default::default()
+        });
+        assert!(!proxy.is_alive());
+        proxy.start().await.unwrap();
+        assert!(proxy.is_alive());
+
+        // The listener dies on its own while the proxy object still exists.
+        proxy.accept_task.as_ref().unwrap().abort();
+        for _ in 0..100 {
+            if !proxy.is_alive() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        assert!(!proxy.is_alive(), "dead accept loop reported as alive");
+
+        proxy.start().await.unwrap();
+        assert!(proxy.is_alive());
+        proxy.stop_and_wait().await;
+        assert!(!proxy.is_alive());
     }
 
     #[tokio::test]
