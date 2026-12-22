@@ -85,21 +85,18 @@ pub fn decide_packet(raw: &[u8], blacklist: &Blacklist, steps: &[Step]) -> Packe
     PacketDecision::Rewrite(plan.in_order().cloned().collect())
 }
 
-/// Paketin hedef listede kayıtlı bir SNI/Host taşıyıp taşımadığı.
+/// Paketin SNI/Host değerine göre işlenip işlenmeyeceği.
 pub fn targets_blacklist(view: &PacketView, blacklist: &Blacklist) -> bool {
-    if blacklist.target_all() || blacklist.is_empty() {
-        return true; // tüm-site modu veya boş liste: tüm TLS/HTTP trafiği hedeflenir
-    }
+    // Tüm-site modu veya boş liste: adı okunamayan TLS/HTTP trafiği de hedeflenir.
+    let all_sites = blacklist.target_all() || blacklist.is_empty();
     let payload = view.payload();
-    if let Some(info) = parse_client_hello(payload) {
-        if let Some(sni) = info.sni(payload) {
-            return blacklist.matches(sni);
-        }
-    }
-    if let Some(host) = parse_http_host(payload) {
-        return blacklist.matches(&payload[host.host_offset..host.host_offset + host.host_len]);
-    }
-    false
+    let tls = parse_client_hello(payload);
+    let host = tls.as_ref().and_then(|info| info.sni(payload)).or_else(|| {
+        parse_http_host(payload).and_then(|h| payload.get(h.host_offset..h.host_offset + h.host_len))
+    });
+    let Some(host) = host else { return all_sites };
+    let host = String::from_utf8_lossy(host);
+    blacklist.targets(host.split(':').next().unwrap_or_default(), all_sites)
 }
 
 #[cfg(test)]
@@ -204,6 +201,22 @@ mod tests {
         bl.set_target_all(true);
         let steps = [Step::FragmentTls { mode: SplitMode::Fixed(2) }];
         assert!(matches!(decide_packet(&pkt, &bl, &steps), PacketDecision::Rewrite(_)));
+    }
+
+    #[test]
+    fn target_all_leaves_banks_and_public_services_untouched() {
+        let mut bl = Blacklist::from_lines("discord.com\n");
+        bl.set_target_all(true);
+        let steps = [Step::FragmentTls { mode: SplitMode::Fixed(2) }];
+        for host in ["www.isbank.com.tr", "giris.turkiye.gov.tr"] {
+            let tls = synthetic_packet(&client_hello_payload(host.as_bytes()));
+            assert!(matches!(
+                decide_packet(&tls, &bl, &steps),
+                PacketDecision::Passthrough(PassthroughReason::NotTargeted)
+            ), "{host}");
+            let http = synthetic_packet(format!("GET / HTTP/1.1\r\nHost: {host}:80\r\n\r\n").as_bytes());
+            assert!(!targets_blacklist(&PacketView::parse(&http).unwrap(), &bl), "{host} over HTTP");
+        }
     }
 
     #[test]

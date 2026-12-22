@@ -1037,6 +1037,7 @@ pub(crate) fn load_engine_config(app: &AppHandle) -> crate::service::EngineConfi
 fn load_blacklist(app: &AppHandle) -> anticore_core::config::Blacklist {
     let mut bl = load_blacklist_list(app);
     bl.set_target_all(load_engine_config(app).all_sites);
+    bl.set_exemptions(&load_passthrough_file(app).join("\n"));
     bl
 }
 
@@ -1554,6 +1555,7 @@ pub fn add_passthrough_domain(
     if let Ok(mut mem) = engine.passthrough_domains.write() {
         mem.insert(clean.clone());
     }
+    engine.update_blacklist(load_blacklist(&app));
     app.emit("log", format!("[+] düz geçiş muafiyetine eklendi: {clean}")).ok();
     Ok(())
 }
@@ -1574,6 +1576,7 @@ pub fn remove_passthrough_domain(
     if let Ok(mut mem) = engine.passthrough_domains.write() {
         mem.remove(&clean);
     }
+    engine.update_blacklist(load_blacklist(&app));
     app.emit("log", format!("[-] düz geçiş muafiyetinden çıkarıldı: {clean}")).ok();
     Ok(())
 }
@@ -4343,8 +4346,8 @@ pub async fn sync_default_blacklist(app: AppHandle) -> Result<usize, String> {
             std::fs::write(&p, &updated_text)
                 .map_err(|e| format!("Hedef listesi kaydedilemedi: {e}"))?;
 
-            let new_bl = anticore_core::config::Blacklist::from_lines(&updated_text);
-            engine.update_blacklist(new_bl);
+            // Not from_lines: that would drop the all-sites mode and the exemptions.
+            engine.update_blacklist(load_blacklist(&app));
             app.emit("log", format!("[+] {added_count} eksik çekirdek ve medya CDN hedefi listeye eklendi")).ok();
         }
 

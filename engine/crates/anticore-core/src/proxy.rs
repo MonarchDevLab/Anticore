@@ -4,6 +4,7 @@
 //! Wi-Fi proxy ayarlarıyla bu sunucuya bağlanarak Anticore'un DPI
 //! korumasından şeffaf bir şekilde yararlanabilir.
 
+use crate::config::{contains_domain, is_builtin_safe_passthrough};
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -717,60 +718,6 @@ fn parse_dns_a_response(buf: &[u8]) -> Result<IpAddr, Box<dyn std::error::Error 
     Err("Geçerli ve zehirlenmemiş IPv4 adresi bulunamadı".into())
 }
 
-fn domain_matches_root(host: &str, root: &str) -> bool {
-    let h = host.trim().trim_end_matches('.').to_ascii_lowercase();
-    let r = root.trim().trim_end_matches('.').to_ascii_lowercase();
-    if h.is_empty() || r.is_empty() {
-        return false;
-    }
-    h == r || h.ends_with(&format!(".{r}"))
-}
-
-/// Hedef alan adının yerleşik kamu/banka muafiyet listesinde olup olmadığını kontrol eder.
-pub fn is_builtin_safe_passthrough(host: &str) -> bool {
-    let h = host.trim().trim_end_matches('.').to_ascii_lowercase();
-    if h.is_empty() {
-        return false;
-    }
-    const SAFE_TLDS: &[&str] = &[".gov.tr", ".bel.tr", ".edu.tr", ".k12.tr", ".pol.tr", ".tsk.tr"];
-    if SAFE_TLDS.iter().any(|tld| h.ends_with(tld)) {
-        return true;
-    }
-    const SAFE_ROOTS: &[&str] = &[
-        "turkiye.gov.tr",
-        "edevlet.gov.tr",
-        "enabiz.gov.tr",
-        "gib.gov.tr",
-        "uyap.gov.tr",
-        "garantibbva.com.tr",
-        "isbank.com.tr",
-        "ziraatbank.com.tr",
-        "akbank.com",
-        "yapikredi.com.tr",
-        "vakifbank.com.tr",
-        "qnbfinansbank.com",
-        "denizbank.com",
-        "halkbank.com.tr",
-        "kuveytturk.com.tr",
-        "teb.com.tr",
-        "ing.com.tr",
-        "albaraka.com.tr",
-        "turkiyefinans.com.tr",
-        "ziraatkatilim.com.tr",
-        "vakifkatilim.com.tr",
-        "odeabank.com.tr",
-        "fibabanka.com.tr",
-        "enpara.com",
-        "papara.com",
-        "iyzico.com",
-        "paytr.com",
-        "param.com.tr",
-        "bkmexpress.com.tr",
-        "troyodeme.com",
-    ];
-    SAFE_ROOTS.iter().any(|root| domain_matches_root(&h, root))
-}
-
 /// Hedefe DPI bölmesi uygulanıp uygulanmayacağına karar verir.
 pub fn should_apply_dpi_bypass(
     host: &str,
@@ -782,23 +729,14 @@ pub fn should_apply_dpi_bypass(
     if h.is_empty() {
         return false;
     }
-    if is_builtin_safe_passthrough(&h) {
+    // Learned at run time, on top of the exemptions stored in the list itself.
+    if passthrough_domains.read().is_ok_and(|learned| contains_domain(&learned, &h)) {
         return false;
     }
-    if let Ok(exemptions) = passthrough_domains.read() {
-        if exemptions.iter().any(|p| domain_matches_root(&h, p)) {
-            return false;
-        }
+    match blacklist.and_then(|lock| lock.read().ok()) {
+        Some(list) => list.targets(&h, all_sites || list.target_all()),
+        None => all_sites && !is_builtin_safe_passthrough(&h),
     }
-    if all_sites {
-        return true;
-    }
-    if let Some(bl_lock) = blacklist {
-        if let Ok(bl) = bl_lock.read() {
-            return bl.target_all() || bl.matches(h.as_bytes());
-        }
-    }
-    false
 }
 
 fn parse_dns_question(query: &[u8]) -> Option<(String, u16, usize)> {

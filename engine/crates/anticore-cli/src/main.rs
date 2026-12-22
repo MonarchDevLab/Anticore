@@ -140,6 +140,9 @@ fn load_blacklist_from(data_dir: Option<&Path>) -> Blacklist {
         .and_then(|v| v.get("all_sites").and_then(|x| x.as_bool()))
         .unwrap_or(true);
     bl.set_target_all(all_sites);
+    if let Some(text) = data_dir.and_then(|dir| std::fs::read_to_string(dir.join("passthrough.txt")).ok()) {
+        bl.set_exemptions(&text);
+    }
     bl
 }
 
