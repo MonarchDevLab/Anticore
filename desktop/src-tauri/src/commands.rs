@@ -1916,24 +1916,13 @@ pub async fn get_dns_servers() -> DnsDto {
         .unwrap_or(DnsDto { servers: vec![] })
 }
 
-pub fn apply_secure_dns_sync(app: AppHandle, provider: Option<String>) -> Result<(), String> {
-    let provider_key = provider.unwrap_or_else(|| "google".to_string()).to_lowercase();
-    let selected = crate::dns_restore::provider(&provider_key);
-    let (v4, v6, prov_name) = (selected.v4, selected.v6, selected.name);
+#[cfg(windows)]
+fn secure_dns_script(provider: &crate::dns_restore::Provider) -> String {
+    let v4_str = provider.v4.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(",");
+    let v6_str = provider.v6.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(",");
 
-    #[cfg(windows)]
-    {
-        if !is_running_as_admin() {
-            return Err("DNS ayarlarını değiştirmek için Windows yönetici (Administrator) yetkisi gereklidir. Lütfen uygulamayı yönetici olarak yeniden başlatın.".into());
-        }
-
-        back_up_network_settings(&app)?;
-
-        let v4_str = v4.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(",");
-        let v6_str = v6.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(",");
-
-        let script = format!(
-            r#"
+    format!(
+        r#"
 $ErrorActionPreference = 'Stop'
 $v4 = @({v4_str})
 $v6 = @({v6_str})
@@ -1953,8 +1942,23 @@ if ($appliedCount -eq 0 -and $adapters.Count -gt 0) {{
 }}
 Clear-DnsClientCache
 "#
-        );
-        run_powershell_script(&script)?;
+    )
+}
+
+pub fn apply_secure_dns_sync(app: AppHandle, provider: Option<String>) -> Result<(), String> {
+    let provider_key = provider.unwrap_or_else(|| "google".to_string()).to_lowercase();
+    let selected = crate::dns_restore::provider(&provider_key);
+    let prov_name = selected.name;
+
+    #[cfg(windows)]
+    {
+        if !is_running_as_admin() {
+            return Err("DNS ayarlarını değiştirmek için Windows yönetici (Administrator) yetkisi gereklidir. Lütfen uygulamayı yönetici olarak yeniden başlatın.".into());
+        }
+
+        back_up_network_settings(&app)?;
+
+        run_powershell_script(&secure_dns_script(selected))?;
         app.emit("log", format!("[+] güvenli DNS uygulandı: {prov_name} (IPv4 + IPv6)"))
             .ok();
         Ok(())
@@ -1962,7 +1966,8 @@ Clear-DnsClientCache
     #[cfg(target_os = "macos")]
     {
         back_up_network_settings(&app)?;
-        let servers: Vec<std::net::IpAddr> = v4.iter().chain(&v6).filter_map(|ip| ip.parse().ok()).collect();
+        let servers: Vec<std::net::IpAddr> =
+            selected.v4.iter().chain(&selected.v6).filter_map(|ip| ip.parse().ok()).collect();
         let applied_count = crate::dns_restore::network_services()?
             .iter()
             .filter(|service| set_mac_dns(service, &servers))
@@ -5582,6 +5587,113 @@ mod tests {
         assert!(is_poisoned_or_bogus_ip(&isp_v6));
         assert!(is_poisoned_or_bogus_ip(&loopback_v6));
         assert!(!is_poisoned_or_bogus_ip(&clean_v6));
+    }
+
+    #[cfg(windows)]
+    fn change_dns_back(original: &crate::dns_restore::Settings) -> Result<(), String> {
+        let current = crate::dns_restore::read_settings()?;
+        let plan: Vec<_> = original
+            .interfaces
+            .iter()
+            .filter(|(guid, interface)| current.interfaces.get(*guid) != Some(*interface))
+            .map(|(guid, interface)| crate::dns_restore::Change {
+                guid: guid.clone(),
+                servers: interface.v4.iter().chain(&interface.v6).copied().collect(),
+            })
+            .collect();
+        if !plan.is_empty() {
+            apply_dns_plan(&plan, false)?;
+        }
+        restore_doh_registry(&original.doh)?;
+        crate::net_teardown::flush_dns_cache();
+        Ok(())
+    }
+
+    /// Changes the DNS of the connected adapter and puts it back. Needs an
+    /// elevated shell: `cargo test --lib live_dns -- --ignored --nocapture`.
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn live_dns_and_doh_return_to_the_user_settings() {
+        use crate::dns_restore::{provider, read_settings, Backup, Change, Doh, Settings, AUTO_DOH_ON};
+        use std::net::{IpAddr, TcpStream, ToSocketAddrs};
+
+        struct PutBack(Settings);
+        impl Drop for PutBack {
+            fn drop(&mut self) {
+                match change_dns_back(&self.0) {
+                    Ok(()) => eprintln!("[6/6] your own settings are back"),
+                    Err(error) => eprintln!("COULD NOT PUT SETTINGS BACK: {error}; original: {:?}", self.0),
+                }
+            }
+        }
+        let online = || {
+            crate::net_teardown::flush_dns_cache();
+            // Windows needs a moment to use the new servers.
+            (0..5).any(|_| {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                ("example.com", 443).to_socket_addrs().is_ok_and(|mut addresses| {
+                    addresses.any(|a| TcpStream::connect_timeout(&a, std::time::Duration::from_secs(5)).is_ok())
+                })
+            })
+        };
+
+        assert!(is_running_as_admin(), "run this from an elevated shell");
+        eprintln!("[1/6] reading network settings, this can take a minute");
+        let guid = run_powershell(
+            "(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | Select-Object -First 1).InterfaceGuid",
+        )
+        .trim()
+        .to_ascii_uppercase();
+        let _put_back = PutBack(read_settings().unwrap());
+        assert!(_put_back.0.interfaces.contains_key(&guid), "no connected physical adapter");
+        let now = || {
+            let settings = read_settings().unwrap();
+            (settings.interfaces[&guid].clone(), settings)
+        };
+
+        eprintln!("[2/6] setting a DNS pair that belongs to no provider");
+        let user_v4: Vec<IpAddr> = vec!["1.1.1.1".parse().unwrap(), "8.8.8.8".parse().unwrap()]; // Zero Leakage: public DNS
+        apply_dns_plan(&[Change { guid: guid.clone(), servers: user_v4.clone() }], false).unwrap();
+        let user_doh = Doh { auto: Some(0), template: None };
+        restore_doh_registry(&user_doh).unwrap();
+        let (user, before) = now();
+        assert_eq!((&user.v4, user.v6.len()), (&user_v4, 0));
+        assert_eq!(before.doh, user_doh);
+
+        let path = std::env::temp_dir().join(format!("anticore-live-dns-{}.json", std::process::id()));
+        for key in ["google", "quad9"] {
+            eprintln!("[3/6] applying secure DNS: {key}");
+            let mut backup = Backup::load(&path).unwrap();
+            backup.record(&read_settings().unwrap());
+            backup.save(&path).unwrap();
+            run_powershell_script(&secure_dns_script(provider(key))).unwrap();
+            restore_doh_registry(&Doh { auto: Some(AUTO_DOH_ON), template: None }).unwrap();
+            let (applied, _) = now();
+            let expected: Vec<IpAddr> = provider(key).v4.iter().map(|ip| ip.parse().unwrap()).collect();
+            assert_eq!(applied.v4, expected);
+            assert!(online(), "no connection with {key}");
+        }
+
+        eprintln!("[4/6] restoring the settings from before Anticore");
+        let backup = Backup::load(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        let (_, current) = now();
+        // Other adapters may still carry servers from an older release.
+        let own = |plan: Vec<Change>| plan.into_iter().filter(|c| c.guid == guid).collect::<Vec<_>>();
+        apply_dns_plan(&own(backup.restore_plan(&current)), false).unwrap();
+        restore_doh_registry(&backup.doh_to_restore(&current).unwrap()).unwrap();
+        let (restored, after) = now();
+        assert_eq!(restored, user);
+        assert_eq!(after.doh, user_doh);
+        assert!(online(), "no connection after restore");
+
+        eprintln!("[5/6] resetting DNS to automatic");
+        apply_dns_plan(&own(backup.dhcp_plan(&after)), true).unwrap();
+        let (automatic, _) = now();
+        assert_eq!(automatic.v4.is_empty(), automatic.dhcp);
+        assert!(automatic.v6.is_empty());
+        assert!(online(), "no connection with automatic DNS");
     }
 
     #[test]
