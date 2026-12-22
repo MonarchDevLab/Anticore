@@ -269,6 +269,7 @@ impl Engine {
         dll_dir: Option<std::path::PathBuf>,
         on_log: impl Fn(String) + Send + 'static,
     ) -> Result<(), String> {
+        use anticore_core::dispatch::{decide_packet, deliver, Delivery, PassthroughReason, SendFailures};
         use anticore_transport_win::WinDivert;
 
         let mut worker = self.worker.lock().unwrap();
@@ -353,6 +354,7 @@ impl Engine {
             let mut pid_cache: LruCache<u16, (u32, Option<String>)> = LruCache::new(NonZeroUsize::new(1000).unwrap());
             let mut buf = vec![0u8; 65_535];
             let mut consecutive_recv_errors = 0u32;
+            let mut send_failures = SendFailures::default();
             loop {
                 let Some((n, addr)) = divert.recv(&mut buf) else {
                     if stop.load(Ordering::SeqCst) {
@@ -370,33 +372,29 @@ impl Engine {
                 stats.packets_seen.fetch_add(1, Ordering::Relaxed);
 
                 let raw = &buf[..n];
-                use anticore_core::dispatch::{decide_packet, PacketDecision, PassthroughReason};
                 let decision = {
                     let bl_guard = blacklist_ref.read().unwrap_or_else(|e| e.into_inner());
                     decide_packet(raw, &bl_guard, &steps)
                 };
-                match decision {
-                    PacketDecision::Passthrough(reason) => {
-                        let _ = divert.send(raw, &addr);
-                        if matches!(reason, PassthroughReason::TooLarge | PassthroughReason::NotTargeted) {
-                            stats.passthrough.fetch_add(1, Ordering::Relaxed);
-                        }
+                let mut cause = String::new();
+                let delivery = deliver(decision, raw, |packet| {
+                    let ok = divert.send(packet, &addr);
+                    if !ok {
+                        cause = std::io::Error::last_os_error().to_string();
                     }
-                    PacketDecision::Rewrite(segments) => {
-                        let mut ok = true;
-                        for seg in &segments {
-                            if !divert.send(seg, &addr) {
-                                ok = false;
-                                break;
-                            }
-                        }
-                        if ok {
-                            stats.packets_touched.fetch_add(1, Ordering::Relaxed);
-                        }
-                        // ponytail: enjeksiyon yarıda kaldıysa orijinali yollama —
-                        // TCP state bozulur, DPI uyanır. Paket drop edilir; TCP
-                        // yeniden deneme mekanizması bağlantıyı kurtarır.
+                    ok
+                });
+                match delivery {
+                    Delivery::Passed(PassthroughReason::TooLarge | PassthroughReason::NotTargeted) => {
+                        stats.passthrough.fetch_add(1, Ordering::Relaxed);
                     }
+                    Delivery::Rewritten => {
+                        stats.packets_touched.fetch_add(1, Ordering::Relaxed);
+                    }
+                    _ => {}
+                }
+                if let Some(line) = send_failures.record(delivery, &cause) {
+                    on_log(line);
                 }
 
                 // Statistics come after the send: process lookup must not delay the packet.
@@ -453,7 +451,7 @@ impl Engine {
         _dll_dir: Option<std::path::PathBuf>,
         on_log: impl Fn(String) + Send + 'static,
     ) -> Result<(), String> {
-        use anticore_core::dispatch::{decide_packet, PacketDecision, PassthroughReason};
+        use anticore_core::dispatch::{decide_packet, deliver, Delivery, PassthroughReason, SendFailures};
         use anticore_core::transport::PacketTransport;
         use anticore_transport_macos::UtunTransport;
 
@@ -501,6 +499,7 @@ impl Engine {
             ));
             let mut buf = vec![0u8; 65_535];
             let mut consecutive_errors = 0u32;
+            let mut send_failures = SendFailures::default();
             loop {
                 if stop.load(Ordering::SeqCst) {
                     break;
@@ -535,25 +534,21 @@ impl Engine {
                     let bl_guard = blacklist_ref.read().unwrap();
                     decide_packet(raw, &bl_guard, &steps)
                 };
-                match decision {
-                    PacketDecision::Passthrough(reason) => {
-                        let _ = transport_for_thread.send(raw, &meta);
-                        if matches!(reason, PassthroughReason::TooLarge | PassthroughReason::NotTargeted) {
-                            stats.passthrough.fetch_add(1, Ordering::Relaxed);
-                        }
+                let mut cause = String::new();
+                let delivery = deliver(decision, raw, |packet| {
+                    transport_for_thread.send(packet, &meta).map_err(|e| cause = e).is_ok()
+                });
+                match delivery {
+                    Delivery::Passed(PassthroughReason::TooLarge | PassthroughReason::NotTargeted) => {
+                        stats.passthrough.fetch_add(1, Ordering::Relaxed);
                     }
-                    PacketDecision::Rewrite(segments) => {
-                        let mut ok = true;
-                        for seg in &segments {
-                            if transport_for_thread.send(seg, &meta).is_err() {
-                                ok = false;
-                                break;
-                            }
-                        }
-                        if ok {
-                            stats.packets_touched.fetch_add(1, Ordering::Relaxed);
-                        }
+                    Delivery::Rewritten => {
+                        stats.packets_touched.fetch_add(1, Ordering::Relaxed);
                     }
+                    _ => {}
+                }
+                if let Some(line) = send_failures.record(delivery, &cause) {
+                    on_log(line);
                 }
             }
             if let Some(t) = active_transport.lock().unwrap().take() {
