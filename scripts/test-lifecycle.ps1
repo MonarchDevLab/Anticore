@@ -28,11 +28,12 @@ $recoverySeconds = 3
 function Get-NetworkState {
     $state = [ordered]@{}
     # The raw NameServer value is empty for DHCP, unlike Get-DnsClientServerAddress,
-    # which reports the effective servers and hides the difference.
+    # which reports the effective servers and hides the difference. Windows may pad
+    # the stored value with NUL characters.
     foreach ($family in 'Tcpip', 'Tcpip6') {
         $base = "HKLM:\SYSTEM\CurrentControlSet\Services\$family\Parameters\Interfaces"
         foreach ($key in Get-ChildItem -LiteralPath $base | Sort-Object PSChildName) {
-            $state["$family/$($key.PSChildName)/NameServer"] = [string]$key.GetValue('NameServer', '')
+            $state["$family/$($key.PSChildName)/NameServer"] = ([string]$key.GetValue('NameServer', '')).Trim([char]0)
         }
     }
     $doh = Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters'
