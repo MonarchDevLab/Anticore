@@ -1885,34 +1885,16 @@ pub async fn get_dns_servers() -> DnsDto {
 
 pub fn apply_secure_dns_sync(app: AppHandle, provider: Option<String>) -> Result<(), String> {
     let provider_key = provider.unwrap_or_else(|| "google".to_string()).to_lowercase();
-    let (v4, v6, prov_name) = match provider_key.as_str() {
-        "cloudflare" => (
-            vec!["1.1.1.1", "1.0.0.1"], // Zero Leakage: public DNS
-            vec!["2606:4700:4700::1111", "2606:4700:4700::1001"],
-            "Cloudflare (1.1.1.1)", // Zero Leakage: public DNS
-        ),
-        "quad9" => (
-            vec!["9.9.9.9", "149.112.112.112"], // Zero Leakage: public DNS
-            vec!["2620:fe::fe", "2620:fe::9"],
-            "Quad9 (9.9.9.9)", // Zero Leakage: public DNS
-        ),
-        "yandex" => (
-            vec!["77.88.8.8", "77.88.8.1"], // Zero Leakage: public DNS
-            vec!["2a02:6b8::feed:0ff", "2a02:6b8:0:1::feed:0ff"],
-            "Yandex (77.88.8.8)", // Zero Leakage: public DNS
-        ),
-        _ => (
-            vec!["8.8.8.8", "8.8.4.4"], // Zero Leakage: public DNS
-            vec!["2001:4860:4860::8888", "2001:4860:4860::8844"],
-            "Google (8.8.8.8)", // Zero Leakage: public DNS
-        ),
-    };
+    let selected = crate::dns_restore::provider(&provider_key);
+    let (v4, v6, prov_name) = (selected.v4, selected.v6, selected.name);
 
     #[cfg(windows)]
     {
         if !is_running_as_admin() {
             return Err("DNS ayarlarını değiştirmek için Windows yönetici (Administrator) yetkisi gereklidir. Lütfen uygulamayı yönetici olarak yeniden başlatın.".into());
         }
+
+        back_up_network_settings(&app)?;
 
         let v4_str = v4.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(",");
         let v6_str = v6.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(",");
@@ -2005,24 +1987,79 @@ pub async fn apply_secure_dns(app: AppHandle, provider: Option<String>) -> Resul
         .map_err(|e| e.to_string())?
 }
 
+#[cfg(windows)]
+fn dns_backup_path(app: &AppHandle) -> PathBuf {
+    app_dir(app).join("dns-backup.json")
+}
+
+/// Must succeed before any DNS or DoH setting is changed.
+#[cfg(windows)]
+fn back_up_network_settings(app: &AppHandle) -> Result<(), String> {
+    let path = dns_backup_path(app);
+    let mut backup = crate::dns_restore::Backup::load(&path)?;
+    backup.record(&crate::dns_restore::read_settings()?);
+    backup.save(&path)
+}
+
+/// Puts back the DNS and DoH settings found before Anticore changed them.
+/// Settings that are not ours stay as they are.
+#[cfg(windows)]
+fn restore_network_settings(app: &AppHandle) -> Result<(), String> {
+    use crate::dns_restore::{read_settings, restore_script, Backup};
+
+    let path = dns_backup_path(app);
+    let backup = Backup::load(&path)?;
+    let current = read_settings()?;
+    let plan = backup.restore_plan(&current);
+    let doh = backup.doh_to_restore(&current);
+    if !plan.is_empty() || doh.is_some() {
+        if !is_running_as_admin() {
+            return Err("DNS ayarlarını geri yüklemek için Windows yönetici (Administrator) yetkisi gereklidir.".into());
+        }
+        // Restore DoH even when an adapter fails, then report the failure.
+        let dns_result = if plan.is_empty() { Ok(()) } else { run_powershell_script(&restore_script(&plan, false)) };
+        if let Some(doh) = doh {
+            restore_doh_registry(&doh)?;
+        }
+        dns_result?;
+        crate::net_teardown::flush_dns_cache();
+    }
+    // Disconnected or removed adapters keep the backup for a later attempt.
+    if backup.restore_plan(&read_settings()?).is_empty() {
+        let _ = std::fs::remove_file(&path);
+    }
+    app.emit("log", "[*] DNS ayarları Anticore öncesindeki haline döndürüldü".to_string()).ok();
+    Ok(())
+}
+
+#[cfg(windows)]
+fn restore_doh_registry(doh: &crate::dns_restore::Doh) -> Result<(), String> {
+    let key = windows_registry::LOCAL_MACHINE
+        .create("SYSTEM\\CurrentControlSet\\Services\\Dnscache\\Parameters")
+        .map_err(|e| format!("Dnscache kayıt defteri açılamadı (Yönetici yetkisi gerekli): {e}"))?;
+    match doh.auto {
+        Some(value) => key.set_u32("EnableAutoDoh", value),
+        None => key.remove_value("EnableAutoDoh"),
+    }
+    .map_err(|e| format!("DoH ayarı geri yüklenemedi: {e}"))?;
+    match &doh.template {
+        Some(value) => key.set_string("AutoDohTemplate", value).map_err(|e| format!("DoH ayarı geri yüklenemedi: {e}"))?,
+        // Absent is already the wanted state.
+        None => { let _ = key.remove_value("AutoDohTemplate"); }
+    }
+    Ok(())
+}
+
 pub fn reset_dns_sync(app: AppHandle) -> Result<(), String> {
     #[cfg(windows)]
     {
         if !is_running_as_admin() {
             return Err("DNS ayarlarını sıfırlamak için Windows yönetici (Administrator) yetkisi gereklidir.".into());
         }
-        let script = r#"
-$ErrorActionPreference = 'Stop'
-$adapters = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' }
-foreach ($a in $adapters) {
-    try {
-        Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ResetServerAddresses -ErrorAction Stop
-    } catch {}
-}
-Clear-DnsClientCache
-"#;
-        run_powershell_script(script)?;
-        app.emit("log", "[*] DNS ayarları DHCP'ye döndürüldü".to_string())
+        let backup = crate::dns_restore::Backup::load(&dns_backup_path(&app))?;
+        let plan = backup.dhcp_plan(&crate::dns_restore::read_settings()?);
+        run_powershell_script(&crate::dns_restore::restore_script(&plan, true))?;
+        app.emit("log", "[*] DNS ayarları DHCP'ye döndürüldü (statik IP'li bağdaştırıcılar DNS'siz bırakılmadı)".to_string())
             .ok();
         Ok(())
     }
@@ -2930,12 +2967,13 @@ pub fn apply_doh_registry(app: AppHandle, template: Option<String>) -> Result<()
     if !is_running_as_admin() {
         return Err("DoH (DNS over HTTPS) kayıt defteri anahtarlarını yazmak için Windows yönetici (Administrator) yetkisi gereklidir.".into());
     }
+    back_up_network_settings(&app)?;
     let params_path = "SYSTEM\\CurrentControlSet\\Services\\Dnscache\\Parameters";
     let key = windows_registry::LOCAL_MACHINE
         .create(params_path)
         .map_err(|e| format!("Dnscache kayıt defteri açılamadı (Yönetici yetkisi gerekli): {e}"))?;
 
-    key.set_u32("EnableAutoDoh", 2)
+    key.set_u32("EnableAutoDoh", crate::dns_restore::AUTO_DOH_ON)
         .map_err(|e| format!("EnableAutoDoh yazılamadı: {e}"))?;
 
     if let Some(tpl) = &template {
@@ -3030,9 +3068,12 @@ pub async fn factory_reset(app: AppHandle) -> Result<(), String> {
         set_startup_enabled_sync(app.clone(), false).ok();
 
         // 6. DNS ve DoH kayıt defterini sıfırla
-        reset_dns_sync(app.clone()).ok();
         #[cfg(windows)]
-        reset_doh_registry(app.clone()).ok();
+        if let Err(error) = restore_network_settings(&app) {
+            app.emit("log", format!("[!] {error}")).ok();
+        }
+        #[cfg(not(windows))]
+        reset_dns_sync(app.clone()).ok();
 
         // 7. Log dosyasını temizle
         clear_log_file(app.clone()).ok();
@@ -3081,9 +3122,12 @@ pub async fn purge_system(app: AppHandle) -> Result<(), String> {
         }
 
         // 3. DNS ve DoH kayıtlarını sıfırla, önbelleği boşalt
-        reset_dns_sync(app.clone()).ok();
         #[cfg(windows)]
-        reset_doh_registry(app.clone()).ok();
+        if let Err(error) = restore_network_settings(&app) {
+            app.emit("log", format!("[!] {error}")).ok();
+        }
+        #[cfg(not(windows))]
+        reset_dns_sync(app.clone()).ok();
         crate::net_teardown::flush_dns_cache();
 
         // 4. Başlangıç görevlerini (schtasks / registry) sil
