@@ -7,6 +7,8 @@ license.workspace = true
 [dependencies]
 tokio = { version = "1", features = ["sync", "rt", "net", "io-util", "time", "macros"] }
 serde = { version = "1.0", features = ["derive"] }
+# Already in the tree through tokio; used directly for keepalive timing.
+socket2 = { version = "0.6", features = ["all"] }
 
 [dev-dependencies]
 serde_json = "1"

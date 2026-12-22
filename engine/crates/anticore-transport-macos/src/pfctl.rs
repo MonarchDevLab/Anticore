@@ -11,6 +11,37 @@ use std::process::{Command, Stdio};
 #[cfg(target_os = "macos")]
 pub const ANCHOR_NAME: &str = "com.monolithworks.anticore";
 
+/// Removes every rule Anticore loaded. Other pf rules are not touched.
+#[cfg(target_os = "macos")]
+fn clear_rules() {
+    let _ = Command::new("pfctl")
+        .args(["-a", ANCHOR_NAME, "-F", "all"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
+
+/// Removes the rules when the process is asked to end. A signal skips `Drop`,
+/// which would leave rules pointing at a tunnel that no longer exists.
+/// Call this before any other thread starts, so that all of them inherit the mask.
+#[cfg(target_os = "macos")]
+pub fn clear_rules_on_termination() {
+    let mut signals: libc::sigset_t = unsafe { std::mem::zeroed() };
+    unsafe {
+        libc::sigemptyset(&mut signals);
+        for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
+            libc::sigaddset(&mut signals, signal);
+        }
+        libc::pthread_sigmask(libc::SIG_BLOCK, &signals, std::ptr::null_mut());
+    }
+    std::thread::spawn(move || {
+        let mut received = 0;
+        while unsafe { libc::sigwait(&signals, &mut received) } != 0 {}
+        clear_rules();
+        std::process::exit(0);
+    });
+}
+
 #[cfg(target_os = "macos")]
 pub struct PfctlGuard {
     active: bool,
@@ -68,11 +99,7 @@ impl PfctlGuard {
     /// Kuralları anchor'dan tamamen temizler.
     pub fn cleanup(&mut self) {
         if self.active {
-            let _ = Command::new("pfctl")
-                .args(["-a", ANCHOR_NAME, "-F", "all"])
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
+            clear_rules();
             self.active = false;
         }
     }

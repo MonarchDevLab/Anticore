@@ -9,25 +9,31 @@ use std::path::Path;
 #[derive(Debug, Clone, Default)]
 pub struct Blacklist {
     domains: HashSet<String>,
+    /// Kullanıcının düz geçiş listesi (`passthrough.txt`).
+    exemptions: HashSet<String>,
     /// Liste yok sayılır, tüm TLS/HTTP trafiği hedeflenir.
     target_all: bool,
 }
 
 impl Blacklist {
     pub fn from_lines(text: &str) -> Self {
-        let mut domains = HashSet::new();
-        for line in text.lines() {
-            let line = line.trim();
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            // Olası önek temizliği ("*.example.com" -> "example.com")
-            let d = line.trim_start_matches("*.").to_ascii_lowercase();
-            if !d.is_empty() {
-                domains.insert(d);
-            }
+        Self { domains: parse_domains(text), ..Default::default() }
+    }
+
+    /// Sites the user wants left alone, one per line.
+    pub fn set_exemptions(&mut self, text: &str) {
+        self.exemptions = parse_domains(text);
+    }
+
+    /// The one decision, shared by every platform, whether a host is processed.
+    /// The user's exemption wins, then the target list, then the built-in bank
+    /// and public service exemption. `all_sites` applies to what is left.
+    pub fn targets(&self, host: &str, all_sites: bool) -> bool {
+        let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
+        if contains_domain(&self.exemptions, &host) {
+            return false;
         }
-        Self { domains, target_all: false }
+        contains_domain(&self.domains, &host) || (all_sites && !is_builtin_safe_passthrough(&host))
     }
 
     pub fn set_target_all(&mut self, on: bool) {
@@ -47,21 +53,7 @@ impl Blacklist {
     /// denk gelip gelmediği.
     pub fn matches(&self, hostname: &[u8]) -> bool {
         let host = String::from_utf8_lossy(hostname).to_ascii_lowercase();
-        if host.is_empty() {
-            return false;
-        }
-        if self.domains.contains(&host) {
-            return true;
-        }
-        // Alt alan kontrolü: a.b.discord.com -> b.discord.com -> discord.com
-        let mut rest = host.as_str();
-        while let Some(dot) = rest.find('.') {
-            rest = &rest[dot + 1..];
-            if self.domains.contains(rest) {
-                return true;
-            }
-        }
-        false
+        contains_domain(&self.domains, &host)
     }
 
     pub fn len(&self) -> usize {
@@ -76,6 +68,93 @@ impl Blacklist {
     pub fn iter(&self) -> impl Iterator<Item = &String> {
         self.domains.iter()
     }
+}
+
+/// Created in the data folder to ask a detached engine to stop. The engine then
+/// drains captured packets, which killing the process would drop.
+pub const STOP_REQUEST_FILE: &str = "detached.stop";
+
+/// True when a stop was requested. The request is removed.
+pub fn take_stop_request(data_dir: &Path) -> bool {
+    std::fs::remove_file(data_dir.join(STOP_REQUEST_FILE)).is_ok()
+}
+
+fn parse_domains(text: &str) -> HashSet<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.starts_with('#'))
+        // Olası önek temizliği ("*.example.com" -> "example.com")
+        .map(|line| line.trim_start_matches("*.").to_ascii_lowercase())
+        .filter(|domain| !domain.is_empty())
+        .collect()
+}
+
+/// Matches the host itself or any parent: a.b.discord.com -> b.discord.com -> discord.com
+pub(crate) fn contains_domain(domains: &HashSet<String>, host: &str) -> bool {
+    let mut rest = host;
+    loop {
+        if !rest.is_empty() && domains.contains(rest) {
+            return true;
+        }
+        match rest.find('.') {
+            Some(dot) => rest = &rest[dot + 1..],
+            None => return false,
+        }
+    }
+}
+
+fn domain_matches_root(host: &str, root: &str) -> bool {
+    let h = host.trim().trim_end_matches('.').to_ascii_lowercase();
+    let r = root.trim().trim_end_matches('.').to_ascii_lowercase();
+    if h.is_empty() || r.is_empty() {
+        return false;
+    }
+    h == r || h.ends_with(&format!(".{r}"))
+}
+
+/// Hedef alan adının yerleşik kamu/banka muafiyet listesinde olup olmadığını kontrol eder.
+pub fn is_builtin_safe_passthrough(host: &str) -> bool {
+    let h = host.trim().trim_end_matches('.').to_ascii_lowercase();
+    if h.is_empty() {
+        return false;
+    }
+    const SAFE_TLDS: &[&str] = &[".gov.tr", ".bel.tr", ".edu.tr", ".k12.tr", ".pol.tr", ".tsk.tr"];
+    if SAFE_TLDS.iter().any(|tld| h.ends_with(tld)) {
+        return true;
+    }
+    const SAFE_ROOTS: &[&str] = &[
+        "turkiye.gov.tr",
+        "edevlet.gov.tr",
+        "enabiz.gov.tr",
+        "gib.gov.tr",
+        "uyap.gov.tr",
+        "garantibbva.com.tr",
+        "isbank.com.tr",
+        "ziraatbank.com.tr",
+        "akbank.com",
+        "yapikredi.com.tr",
+        "vakifbank.com.tr",
+        "qnbfinansbank.com",
+        "denizbank.com",
+        "halkbank.com.tr",
+        "kuveytturk.com.tr",
+        "teb.com.tr",
+        "ing.com.tr",
+        "albaraka.com.tr",
+        "turkiyefinans.com.tr",
+        "ziraatkatilim.com.tr",
+        "vakifkatilim.com.tr",
+        "odeabank.com.tr",
+        "fibabanka.com.tr",
+        "enpara.com",
+        "papara.com",
+        "iyzico.com",
+        "paytr.com",
+        "param.com.tr",
+        "bkmexpress.com.tr",
+        "troyodeme.com",
+    ];
+    SAFE_ROOTS.iter().any(|root| domain_matches_root(&h, root))
 }
 
 /// Türkiye ve küresel erişim kısıtlaması uygulanan siteler için genişletilmiş varsayılan hedef listesi.
@@ -266,6 +345,39 @@ civitai.work
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stop_request_is_taken_once() {
+        let dir = std::env::temp_dir().join(format!("anticore-stop-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(!take_stop_request(&dir));
+        std::fs::write(dir.join(STOP_REQUEST_FILE), "").unwrap();
+        assert!(take_stop_request(&dir));
+        assert!(!take_stop_request(&dir));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn exemption_precedence() {
+        let mut bl = Blacklist::from_lines("discord.com\nisbank.com.tr\n");
+        // Listing a bank by hand overrides the built-in exemption for that bank only.
+        assert!(bl.targets("www.isbank.com.tr", true));
+        assert!(!bl.targets("www.akbank.com", true));
+        assert!(bl.targets("example.com", true));
+        assert!(!bl.targets("example.com", false));
+
+        bl.set_exemptions("# comment\ndiscord.com\nexample.com\n");
+        assert!(!bl.targets("cdn.Discord.com.", true));
+        assert!(!bl.targets("example.com", true));
+        assert!(bl.targets("notexample.com", true));
+    }
+
+    #[test]
+    fn default_targets_do_not_override_builtin_exemptions() {
+        let bl = Blacklist::from_lines(DEFAULT_BLACKLIST);
+        let clash: Vec<_> = bl.iter().filter(|d| is_builtin_safe_passthrough(d)).collect();
+        assert!(clash.is_empty(), "{clash:?}");
+    }
 
     #[test]
     fn parses_and_ignores_comments() {

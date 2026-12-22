@@ -85,21 +85,65 @@ pub fn decide_packet(raw: &[u8], blacklist: &Blacklist, steps: &[Step]) -> Packe
     PacketDecision::Rewrite(plan.in_order().cloned().collect())
 }
 
-/// Paketin hedef listede kayıtlı bir SNI/Host taşıyıp taşımadığı.
+/// Paketin SNI/Host değerine göre işlenip işlenmeyeceği.
 pub fn targets_blacklist(view: &PacketView, blacklist: &Blacklist) -> bool {
-    if blacklist.target_all() || blacklist.is_empty() {
-        return true; // tüm-site modu veya boş liste: tüm TLS/HTTP trafiği hedeflenir
-    }
+    // Tüm-site modu veya boş liste: adı okunamayan TLS/HTTP trafiği de hedeflenir.
+    let all_sites = blacklist.target_all() || blacklist.is_empty();
     let payload = view.payload();
-    if let Some(info) = parse_client_hello(payload) {
-        if let Some(sni) = info.sni(payload) {
-            return blacklist.matches(sni);
+    let tls = parse_client_hello(payload);
+    let host = tls.as_ref().and_then(|info| info.sni(payload)).or_else(|| {
+        parse_http_host(payload).and_then(|h| payload.get(h.host_offset..h.host_offset + h.host_len))
+    });
+    let Some(host) = host else { return all_sites };
+    let host = String::from_utf8_lossy(host);
+    blacklist.targets(host.split(':').next().unwrap_or_default(), all_sites)
+}
+
+/// What happened to a captured packet. Capturing removed it from the network
+/// stack, so a packet that is not sent again is lost.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Delivery {
+    Passed(PassthroughReason),
+    Rewritten,
+    /// The first segment failed; the untouched packet was sent instead.
+    SentOriginal,
+    /// TCP has to resend it.
+    Lost,
+}
+
+/// Carries out `decision` for every transport. `send` reports success.
+pub fn deliver(decision: PacketDecision, raw: &[u8], mut send: impl FnMut(&[u8]) -> bool) -> Delivery {
+    match decision {
+        PacketDecision::Passthrough(reason) => {
+            if send(raw) { Delivery::Passed(reason) } else { Delivery::Lost }
         }
+        PacketDecision::Rewrite(segments) => match segments.iter().position(|segment| !send(segment)) {
+            None => Delivery::Rewritten,
+            Some(0) if send(raw) => Delivery::SentOriginal,
+            // After a partial send the original would show the host name to the
+            // filter, so the rest is left to TCP retransmission.
+            Some(_) => Delivery::Lost,
+        },
     }
-    if let Some(host) = parse_http_host(payload) {
-        return blacklist.matches(&payload[host.host_offset..host.host_offset + host.host_len]);
+}
+
+/// Counts failed sends and limits how often they are reported.
+#[derive(Debug, Default)]
+pub struct SendFailures {
+    count: u64,
+}
+
+impl SendFailures {
+    /// Returns a log line for failure 1, 2, 4, 8 and so on.
+    pub fn record(&mut self, delivery: Delivery, cause: &str) -> Option<String> {
+        if !matches!(delivery, Delivery::SentOriginal | Delivery::Lost) {
+            return None;
+        }
+        self.count += 1;
+        self.count
+            .is_power_of_two()
+            .then(|| format!("[!] paket gönderilemedi (toplam {}): {cause}", self.count))
     }
-    false
 }
 
 #[cfg(test)]
@@ -207,6 +251,22 @@ mod tests {
     }
 
     #[test]
+    fn target_all_leaves_banks_and_public_services_untouched() {
+        let mut bl = Blacklist::from_lines("discord.com\n");
+        bl.set_target_all(true);
+        let steps = [Step::FragmentTls { mode: SplitMode::Fixed(2) }];
+        for host in ["www.isbank.com.tr", "giris.turkiye.gov.tr"] {
+            let tls = synthetic_packet(&client_hello_payload(host.as_bytes()));
+            assert!(matches!(
+                decide_packet(&tls, &bl, &steps),
+                PacketDecision::Passthrough(PassthroughReason::NotTargeted)
+            ), "{host}");
+            let http = synthetic_packet(format!("GET / HTTP/1.1\r\nHost: {host}:80\r\n\r\n").as_bytes());
+            assert!(!targets_blacklist(&PacketView::parse(&http).unwrap(), &bl), "{host} over HTTP");
+        }
+    }
+
+    #[test]
     fn targeted_sni_with_steps_yields_rewrite() {
         let payload = client_hello_payload(b"discord.com");
         let pkt = synthetic_packet(&payload);
@@ -216,6 +276,47 @@ mod tests {
             PacketDecision::Rewrite(segments) => assert_eq!(segments.len(), 4),
             other => panic!("beklenen Rewrite, gelen: {other:?}"),
         }
+    }
+
+    /// Delivers `decision` through a transport that fails on the given calls.
+    fn deliver_with_failures(decision: PacketDecision, failing: &[usize]) -> (Delivery, Vec<Vec<u8>>) {
+        let (mut calls, mut sent) = (0, Vec::new());
+        let result = deliver(decision, b"original", |packet| {
+            calls += 1;
+            let ok = !failing.contains(&calls);
+            if ok {
+                sent.push(packet.to_vec());
+            }
+            ok
+        });
+        (result, sent)
+    }
+
+    #[test]
+    fn delivery_never_drops_a_packet_it_can_still_send() {
+        let rewrite = || PacketDecision::Rewrite(vec![b"a".to_vec(), b"b".to_vec()]);
+        let pass = || PacketDecision::Passthrough(PassthroughReason::NotTargeted);
+
+        assert_eq!(deliver_with_failures(rewrite(), &[]), (Delivery::Rewritten, vec![b"a".to_vec(), b"b".to_vec()]));
+        // Nothing left the machine yet, so the untouched packet is still valid.
+        assert_eq!(deliver_with_failures(rewrite(), &[1]), (Delivery::SentOriginal, vec![b"original".to_vec()]));
+        assert_eq!(deliver_with_failures(rewrite(), &[1, 2]), (Delivery::Lost, vec![]));
+        // After a partial send the original would reveal the host name; TCP resends instead.
+        assert_eq!(deliver_with_failures(rewrite(), &[2]), (Delivery::Lost, vec![b"a".to_vec()]));
+
+        assert_eq!(
+            deliver_with_failures(pass(), &[]),
+            (Delivery::Passed(PassthroughReason::NotTargeted), vec![b"original".to_vec()])
+        );
+        assert_eq!(deliver_with_failures(pass(), &[1]), (Delivery::Lost, vec![]));
+    }
+
+    #[test]
+    fn send_failures_are_reported_sparsely() {
+        let mut failures = SendFailures::default();
+        assert!(failures.record(Delivery::Rewritten, "").is_none());
+        let lines = (0..100).filter(|_| failures.record(Delivery::Lost, "x").is_some()).count();
+        assert_eq!(lines, 7); // 1, 2, 4, 8, 16, 32, 64
     }
 
     #[test]

@@ -4,6 +4,7 @@
 //! Wi-Fi proxy ayarlarıyla bu sunucuya bağlanarak Anticore'un DPI
 //! korumasından şeffaf bir şekilde yararlanabilir.
 
+use crate::config::{contains_domain, is_builtin_safe_passthrough};
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -17,6 +18,11 @@ use tokio::sync::watch;
 pub const DEFAULT_PROXY_PORT: u16 = 10808;
 
 const MAX_FAILURE_ENTRIES: usize = 50;
+
+/// How long to wait for the rest of a segmented ClientHello. Tests get more,
+/// because a busy machine can suspend them for longer than the real value.
+const CLIENT_HELLO_WINDOW: std::time::Duration =
+    std::time::Duration::from_millis(if cfg!(test) { 5_000 } else { 25 });
 const DNS_CACHE_TTL_SECS: u64 = 120;
 const DNS_CACHE_MAX_ENTRIES: usize = 512;
 
@@ -328,6 +334,13 @@ impl LanProxy {
         self.bound_port
     }
 
+    /// False once the accept loop has ended, whatever the reason. Checked
+    /// without a probe connection, which would fail under fd exhaustion and
+    /// inflate the connection counters.
+    pub fn is_alive(&self) -> bool {
+        self.accept_task.as_ref().is_some_and(|task| !task.is_finished())
+    }
+
     async fn bind_listener_with_retry(addr: SocketAddr) -> Result<TcpListener, std::io::Error> {
         let mut last_err = None;
         for attempt in 0..6 {
@@ -372,11 +385,13 @@ impl LanProxy {
 
         let handle = tokio::spawn(async move {
             let mut rx = shutdown_rx;
+            let mut consecutive_errors = 0u32;
             loop {
                 tokio::select! {
                     accept_res = listener.accept() => {
                         match accept_res {
                             Ok((stream, client_addr)) => {
+                                consecutive_errors = 0;
                                 let stats = stats.clone();
                                 let lan_ip = lan_ip.clone();
                                 let runtime = runtime.clone();
@@ -384,7 +399,15 @@ impl LanProxy {
                                     handle_client(stream, client_addr, stats, lan_ip, port, runtime).await;
                                 });
                             }
-                            Err(_) => break,
+                            // Aborted handshakes and fd exhaustion are usually transient.
+                            // Give up after about 5 s so that is_alive() can report it.
+                            Err(_) => {
+                                consecutive_errors += 1;
+                                if consecutive_errors > 100 {
+                                    break;
+                                }
+                                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                            }
                         }
                     }
                     _ = rx.changed() => {
@@ -512,6 +535,19 @@ async fn handle_client_inner(
     }
 }
 
+/// Covers three SYN retries. The system default keeps an unreachable target
+/// waiting for a minute or more, and every wait holds two sockets.
+const CONNECT_LIMIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+async fn within<T>(
+    limit: std::time::Duration,
+    attempt: impl std::future::Future<Output = std::io::Result<T>>,
+) -> std::io::Result<T> {
+    tokio::time::timeout(limit, attempt)
+        .await
+        .unwrap_or_else(|_| Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "bağlantı zaman aşımı")))
+}
+
 /// Güvenli soket bağlantı kurucu: soketi oluşturur, Android'de protect çağırır ve hedefe bağlanır.
 async fn connect_to_addr(addr: SocketAddr) -> Result<TcpStream, std::io::Error> {
     let socket = match addr {
@@ -526,7 +562,14 @@ async fn connect_to_addr(addr: SocketAddr) -> Result<TcpStream, std::io::Error> 
         protect_raw_fd(fd);
     }
 
-    socket.connect(addr).await
+    // Finds connections that died silently, for example after switching networks.
+    // Rare probes on purpose: each one wakes the radio of a phone.
+    let keepalive = socket2::TcpKeepalive::new()
+        .with_time(std::time::Duration::from_secs(300))
+        .with_interval(std::time::Duration::from_secs(30));
+    let _ = socket2::SockRef::from(&socket).set_tcp_keepalive(&keepalive);
+
+    within(CONNECT_LIMIT, socket.connect(addr)).await
 }
 
 /// Hedefe bağlanırken yerel sistem DNS zehirlemesine (0.0.0.0 vb.) karşı güvenli genel DNS yedekli bağlantı kurucu.
@@ -700,60 +743,6 @@ fn parse_dns_a_response(buf: &[u8]) -> Result<IpAddr, Box<dyn std::error::Error 
     Err("Geçerli ve zehirlenmemiş IPv4 adresi bulunamadı".into())
 }
 
-fn domain_matches_root(host: &str, root: &str) -> bool {
-    let h = host.trim().trim_end_matches('.').to_ascii_lowercase();
-    let r = root.trim().trim_end_matches('.').to_ascii_lowercase();
-    if h.is_empty() || r.is_empty() {
-        return false;
-    }
-    h == r || h.ends_with(&format!(".{r}"))
-}
-
-/// Hedef alan adının yerleşik kamu/banka muafiyet listesinde olup olmadığını kontrol eder.
-pub fn is_builtin_safe_passthrough(host: &str) -> bool {
-    let h = host.trim().trim_end_matches('.').to_ascii_lowercase();
-    if h.is_empty() {
-        return false;
-    }
-    const SAFE_TLDS: &[&str] = &[".gov.tr", ".bel.tr", ".edu.tr", ".k12.tr", ".pol.tr", ".tsk.tr"];
-    if SAFE_TLDS.iter().any(|tld| h.ends_with(tld)) {
-        return true;
-    }
-    const SAFE_ROOTS: &[&str] = &[
-        "turkiye.gov.tr",
-        "edevlet.gov.tr",
-        "enabiz.gov.tr",
-        "gib.gov.tr",
-        "uyap.gov.tr",
-        "garantibbva.com.tr",
-        "isbank.com.tr",
-        "ziraatbank.com.tr",
-        "akbank.com",
-        "yapikredi.com.tr",
-        "vakifbank.com.tr",
-        "qnbfinansbank.com",
-        "denizbank.com",
-        "halkbank.com.tr",
-        "kuveytturk.com.tr",
-        "teb.com.tr",
-        "ing.com.tr",
-        "albaraka.com.tr",
-        "turkiyefinans.com.tr",
-        "ziraatkatilim.com.tr",
-        "vakifkatilim.com.tr",
-        "odeabank.com.tr",
-        "fibabanka.com.tr",
-        "enpara.com",
-        "papara.com",
-        "iyzico.com",
-        "paytr.com",
-        "param.com.tr",
-        "bkmexpress.com.tr",
-        "troyodeme.com",
-    ];
-    SAFE_ROOTS.iter().any(|root| domain_matches_root(&h, root))
-}
-
 /// Hedefe DPI bölmesi uygulanıp uygulanmayacağına karar verir.
 pub fn should_apply_dpi_bypass(
     host: &str,
@@ -765,23 +754,14 @@ pub fn should_apply_dpi_bypass(
     if h.is_empty() {
         return false;
     }
-    if is_builtin_safe_passthrough(&h) {
+    // Learned at run time, on top of the exemptions stored in the list itself.
+    if passthrough_domains.read().is_ok_and(|learned| contains_domain(&learned, &h)) {
         return false;
     }
-    if let Ok(exemptions) = passthrough_domains.read() {
-        if exemptions.iter().any(|p| domain_matches_root(&h, p)) {
-            return false;
-        }
+    match blacklist.and_then(|lock| lock.read().ok()) {
+        Some(list) => list.targets(&h, all_sites || list.target_all()),
+        None => all_sites && !is_builtin_safe_passthrough(&h),
     }
-    if all_sites {
-        return true;
-    }
-    if let Some(bl_lock) = blacklist {
-        if let Ok(bl) = bl_lock.read() {
-            return bl.target_all() || bl.matches(h.as_bytes());
-        }
-    }
-    false
 }
 
 fn parse_dns_question(query: &[u8]) -> Option<(String, u16, usize)> {
@@ -1733,6 +1713,19 @@ fn compute_tls_split_cuts(
     cuts
 }
 
+/// Why the client-to-server direction stopped.
+enum UploadEnd {
+    ClientLost,
+    /// The download direction sees the same failure and reports it.
+    ServerLost,
+}
+
+impl From<std::io::Error> for UploadEnd {
+    fn from(_: std::io::Error) -> Self {
+        Self::ServerLost
+    }
+}
+
 /// İstemci ile hedef sunucu arasında iki yönlü şeffaf veri transferi ve DPI bypass koruması.
 async fn tunnel_bidirectional(
     client: &mut TcpStream,
@@ -1751,11 +1744,10 @@ async fn tunnel_bidirectional(
     let split_dom_c = split_tls_domain.clone();
     let c_to_o = async move {
         let mut buf = vec![0u8; 16384];
-        let mut total = 0u64;
         let mut first_packet = true;
 
         loop {
-            let mut n = c_read.read(&mut buf).await?;
+            let mut n = c_read.read(&mut buf).await.map_err(|_| UploadEnd::ClientLost)?;
             if n == 0 {
                 break;
             }
@@ -1768,7 +1760,7 @@ async fn tunnel_bidirectional(
                     let record_total = 5 + rec_len;
                     if record_total > n && record_total <= 8192 {
                         let deadline =
-                            tokio::time::Instant::now() + tokio::time::Duration::from_millis(25);
+                            tokio::time::Instant::now() + CLIENT_HELLO_WINDOW;
                         while n < record_total {
                             let remain =
                                 deadline.saturating_duration_since(tokio::time::Instant::now());
@@ -1871,12 +1863,11 @@ async fn tunnel_bidirectional(
                 o_write.write_all(&buf[..n]).await?;
             }
 
-            total += n as u64;
             stats_c.bytes_transferred.fetch_add(n as u64, Ordering::Relaxed);
             stats_c.on_client_bytes(client_ip, n as u64);
         }
         o_write.shutdown().await?;
-        Ok::<u64, std::io::Error>(total)
+        Ok::<(), UploadEnd>(())
     };
 
     let stats_o = stats.clone();
@@ -1887,10 +1878,15 @@ async fn tunnel_bidirectional(
         let mut total = 0u64;
         let mut got_server_hello = false;
         let mut saw_fatal_tls_alert = false;
+        let mut broken = false;
 
         loop {
             let n = match o_read.read(&mut buf).await {
-                Ok(0) | Err(_) => break,
+                Ok(0) => break,
+                Err(_) => {
+                    broken = true;
+                    break;
+                }
                 Ok(n) => n,
             };
             if !got_server_hello {
@@ -1901,6 +1897,7 @@ async fn tunnel_bidirectional(
                 }
             }
             if c_write.write_all(&buf[..n]).await.is_err() {
+                broken = true;
                 break;
             }
             total += n as u64;
@@ -1922,11 +1919,21 @@ async fn tunnel_bidirectional(
             }
         }
 
-        c_write.shutdown().await?;
-        Ok::<u64, std::io::Error>(total)
+        if broken || c_write.shutdown().await.is_err() {
+            return Err(());
+        }
+        Ok(())
     };
 
-    let _ = tokio::join!(c_to_o, o_to_c);
+    // A clean end of one direction is a half-close and the other one continues.
+    // A broken connection ends both, or its sockets would stay open for good.
+    let upload = async {
+        match c_to_o.await {
+            Err(UploadEnd::ClientLost) => Err(()),
+            Ok(()) | Err(UploadEnd::ServerLost) => Ok(()),
+        }
+    };
+    let _ = tokio::try_join!(upload, o_to_c);
     Ok(())
 }
 
@@ -2149,6 +2156,113 @@ mod tests {
         let len = poisoned_resp.len();
         poisoned_resp[len - 4..].copy_from_slice(&[0, 0, 0, 0]);
         assert!(parse_dns_a_response(&poisoned_resp).is_err());
+    }
+
+    /// Returns (our end, the end handed to the tunnel).
+    async fn tcp_pair() -> (TcpStream, TcpStream) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let near = TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
+        (near, listener.accept().await.unwrap().0)
+    }
+
+    /// Runs a tunnel between the returned application and server sockets.
+    async fn spawn_tunnel() -> (TcpStream, TcpStream, tokio::task::JoinHandle<()>) {
+        let (app, mut client) = tcp_pair().await;
+        let (server, outbound) = tcp_pair().await;
+        let runtime = ProxyRuntime {
+            steps: Arc::new(Vec::new()),
+            blacklist: None,
+            all_sites: Arc::new(AtomicBool::new(true)),
+            block_quic: Arc::new(AtomicBool::new(true)),
+            passthrough_domains: Default::default(),
+        };
+        let tunnel = tokio::spawn(async move {
+            let ip = IpAddr::from([127, 0, 0, 1]);
+            let _ = tunnel_bidirectional(&mut client, outbound, &Arc::default(), ip, runtime).await;
+        });
+        (app, server, tunnel)
+    }
+
+    fn reset(stream: TcpStream) {
+        socket2::SockRef::from(&stream).set_linger(Some(std::time::Duration::ZERO)).unwrap();
+    }
+
+    const PATIENCE: std::time::Duration = std::time::Duration::from_secs(5);
+
+    #[tokio::test]
+    async fn unanswered_connect_gives_up() {
+        let never = std::future::pending::<std::io::Result<()>>();
+        let error = within(std::time::Duration::from_millis(20), never).await.unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
+        assert!(within(PATIENCE, async { Ok(()) }).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn outgoing_connections_use_keepalive() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let stream = connect_to_addr(listener.local_addr().unwrap()).await.unwrap();
+        assert!(socket2::SockRef::from(&stream).keepalive().unwrap());
+    }
+
+    #[tokio::test]
+    async fn tunnel_ends_when_the_application_connection_breaks() {
+        let (app, server, tunnel) = spawn_tunnel().await;
+        reset(app);
+        tokio::time::timeout(PATIENCE, tunnel).await.expect("tunnel kept a dead client").unwrap();
+        drop(server);
+    }
+
+    #[tokio::test]
+    async fn tunnel_ends_when_the_server_connection_breaks() {
+        let (app, server, tunnel) = spawn_tunnel().await;
+        reset(server);
+        tokio::time::timeout(PATIENCE, tunnel).await.expect("tunnel kept a dead server").unwrap();
+        drop(app);
+    }
+
+    #[tokio::test]
+    async fn tunnel_keeps_a_normal_half_close_open() {
+        let (mut app, mut server, tunnel) = spawn_tunnel().await;
+        app.write_all(b"request").await.unwrap();
+        app.shutdown().await.unwrap();
+        let mut request = Vec::new();
+        server.read_to_end(&mut request).await.unwrap();
+        assert_eq!(request, b"request");
+
+        // The answer comes well after the application stopped sending.
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        server.write_all(b"late answer").await.unwrap();
+        drop(server);
+        let mut answer = Vec::new();
+        app.read_to_end(&mut answer).await.unwrap();
+        assert_eq!(answer, b"late answer");
+        tokio::time::timeout(PATIENCE, tunnel).await.unwrap().unwrap();
+    }
+
+    #[tokio::test]
+    async fn is_alive_follows_the_accept_loop() {
+        let mut proxy = LanProxy::new(ProxyConfig {
+            bind_addr: SocketAddr::from(([127, 0, 0, 1], 0)),
+            ..Default::default()
+        });
+        assert!(!proxy.is_alive());
+        proxy.start().await.unwrap();
+        assert!(proxy.is_alive());
+
+        // The listener dies on its own while the proxy object still exists.
+        proxy.accept_task.as_ref().unwrap().abort();
+        for _ in 0..100 {
+            if !proxy.is_alive() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        assert!(!proxy.is_alive(), "dead accept loop reported as alive");
+
+        proxy.start().await.unwrap();
+        assert!(proxy.is_alive());
+        proxy.stop_and_wait().await;
+        assert!(!proxy.is_alive());
     }
 
     #[tokio::test]
@@ -2415,7 +2529,10 @@ mod tests {
 
         c1.write_all(&hello[..1000]).await.unwrap();
         c1.flush().await.unwrap();
-        tokio::time::sleep(tokio::time::Duration::from_millis(5)).await;
+        // Let the proxy read the first segment on its own.
+        for _ in 0..50 {
+            tokio::task::yield_now().await;
+        }
         c1.write_all(&hello[1000..]).await.unwrap();
         c1.flush().await.unwrap();
         let mut dummy = [0u8; 16];

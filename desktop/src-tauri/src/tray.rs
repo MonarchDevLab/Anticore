@@ -347,11 +347,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
                 }
                 let _ = app.emit("open_update_modal", ());
             }
-            "quit" => {
-                let engine = app.state::<Engine>();
-                let _ = crate::commands::prepare_for_update(app.clone(), engine);
-                app.exit(0);
-            }
+            "quit" => crate::commands::exit_app(app.clone()),
             _ => {}
         })
         .build(app)?;

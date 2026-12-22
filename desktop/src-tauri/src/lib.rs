@@ -1,5 +1,7 @@
 pub mod android_bridge;
 mod commands;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod dns_restore;
 pub mod net_teardown;
 pub mod process;
 mod service;

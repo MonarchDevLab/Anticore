@@ -1,7 +1,7 @@
 //! IPC komutları: arayüz <-> motor köprüsü.
 
 use std::sync::atomic::Ordering;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
@@ -173,6 +173,23 @@ pub fn silent_command(program: &str) -> std::process::Command {
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
     cmd
+}
+
+/// Komutu root ise doğrudan, değilse parolasız `sudo -n` ile hazırlar.
+#[cfg(target_os = "macos")]
+fn privileged_command(program: &str) -> std::process::Command {
+    if unsafe { libc::geteuid() } == 0 {
+        return silent_command(program);
+    }
+    let mut cmd = silent_command("sudo");
+    cmd.arg("-n").arg(program);
+    cmd
+}
+
+/// Yalnız Anticore'un pf kurallarını siler; diğer araçların kuralları korunur.
+#[cfg(target_os = "macos")]
+fn clear_pf_rules() {
+    let _ = privileged_command("/sbin/pfctl").args(["-a", "com.monolithworks.anticore", "-F", "all"]).output();
 }
 
 /// Motor ikili dosyasını bulur ve mutlak/temiz bir dosya yoluna çözümler.
@@ -698,6 +715,7 @@ pub fn uninstall_service_sync(app: AppHandle) -> Result<(), String> {
             let _ = std::fs::remove_file(plist_path);
         }
         let _ = silent_command("pkill").args(["-9", "-f", "anticore-cli"]).output();
+        clear_pf_rules();
         invalidate_bg_status_cache();
         app.emit("log", "[-] macOS LaunchDaemon kaldırıldı".to_string()).ok();
         return Ok(());
@@ -808,16 +826,18 @@ pub fn detached_start_sync(app: AppHandle, profile_id: String) -> Result<(), Str
     }
     if !ready {
         #[cfg(target_os = "macos")]
-        if unsafe { libc::geteuid() } != 0 {
-            let _ = silent_command("sudo").args(["-n", "/bin/kill", "-9", &child.id().to_string()]).status();
-        } else {
-            let _ = child.kill();
+        {
+            // sudo forwards SIGTERM to the engine but cannot forward SIGKILL,
+            // which would leave the engine running without an owner.
+            let _ = privileged_command("/bin/kill").args(["-15", &child.id().to_string()]).status();
         }
         #[cfg(not(target_os = "macos"))]
         {
             let _ = child.kill();
         }
         let _ = child.wait();
+        #[cfg(target_os = "macos")]
+        clear_pf_rules();
         return Err("Motor 5 saniye içinde hazır olmadı; başlangıç iptal edildi.".into());
     }
 
@@ -874,19 +894,14 @@ pub fn detached_stop_sync(app: AppHandle) -> Result<(), String> {
 
         #[cfg(target_os = "macos")]
         {
-            let out = if unsafe { libc::geteuid() } == 0 {
-                silent_command("kill").args(["-15", &pid.to_string()]).output()
-            } else {
-                silent_command("sudo").args(["-n", "/bin/kill", "-15", &pid.to_string()]).output()
-            }.map_err(|e| format!("kill başarısız: {e}"))?;
-
+            let out = privileged_command("/bin/kill")
+                .args(["-15", &pid.to_string()])
+                .output()
+                .map_err(|e| format!("kill başarısız: {e}"))?;
             if !out.status.success() {
-                let _ = if unsafe { libc::geteuid() } == 0 {
-                    silent_command("kill").args(["-9", &pid.to_string()]).output()
-                } else {
-                    silent_command("sudo").args(["-n", "/bin/kill", "-9", &pid.to_string()]).output()
-                };
+                let _ = privileged_command("/bin/kill").args(["-9", &pid.to_string()]).output();
             }
+            clear_pf_rules();
             let _ = std::fs::remove_file(&pid_file);
             let _ = std::fs::remove_file(app_dir(&app).join("detached-stats.json"));
             invalidate_bg_status_cache();
@@ -897,6 +912,21 @@ pub fn detached_stop_sync(app: AppHandle) -> Result<(), String> {
 
         #[cfg(windows)]
         {
+            // Ask first so that captured packets are sent on. An engine from an
+            // older release ignores the request and is ended below.
+            let request = app_dir(&app).join(anticore_core::config::STOP_REQUEST_FILE);
+            if std::fs::write(&request, "").is_ok() {
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+                while std::time::Instant::now() < deadline && is_detached_running(&app) {
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                }
+                let _ = std::fs::remove_file(&request);
+            }
+            if !is_detached_running(&app) {
+                invalidate_bg_status_cache();
+                app.emit("log", "[*] bağımsız motor durduruldu".to_string()).ok();
+                return Ok(());
+            }
             let out = silent_command("taskkill")
                 .args(["/PID", &pid.to_string(), "/F"])
                 .output()
@@ -1022,6 +1052,7 @@ pub(crate) fn load_engine_config(app: &AppHandle) -> crate::service::EngineConfi
 fn load_blacklist(app: &AppHandle) -> anticore_core::config::Blacklist {
     let mut bl = load_blacklist_list(app);
     bl.set_target_all(load_engine_config(app).all_sites);
+    bl.set_exemptions(&load_passthrough_file(app).join("\n"));
     bl
 }
 
@@ -1539,6 +1570,7 @@ pub fn add_passthrough_domain(
     if let Ok(mut mem) = engine.passthrough_domains.write() {
         mem.insert(clean.clone());
     }
+    engine.update_blacklist(load_blacklist(&app));
     app.emit("log", format!("[+] düz geçiş muafiyetine eklendi: {clean}")).ok();
     Ok(())
 }
@@ -1559,6 +1591,7 @@ pub fn remove_passthrough_domain(
     if let Ok(mut mem) = engine.passthrough_domains.write() {
         mem.remove(&clean);
     }
+    engine.update_blacklist(load_blacklist(&app));
     app.emit("log", format!("[-] düz geçiş muafiyetinden çıkarıldı: {clean}")).ok();
     Ok(())
 }
@@ -1883,42 +1916,13 @@ pub async fn get_dns_servers() -> DnsDto {
         .unwrap_or(DnsDto { servers: vec![] })
 }
 
-pub fn apply_secure_dns_sync(app: AppHandle, provider: Option<String>) -> Result<(), String> {
-    let provider_key = provider.unwrap_or_else(|| "google".to_string()).to_lowercase();
-    let (v4, v6, prov_name) = match provider_key.as_str() {
-        "cloudflare" => (
-            vec!["1.1.1.1", "1.0.0.1"], // Zero Leakage: public DNS
-            vec!["2606:4700:4700::1111", "2606:4700:4700::1001"],
-            "Cloudflare (1.1.1.1)", // Zero Leakage: public DNS
-        ),
-        "quad9" => (
-            vec!["9.9.9.9", "149.112.112.112"], // Zero Leakage: public DNS
-            vec!["2620:fe::fe", "2620:fe::9"],
-            "Quad9 (9.9.9.9)", // Zero Leakage: public DNS
-        ),
-        "yandex" => (
-            vec!["77.88.8.8", "77.88.8.1"], // Zero Leakage: public DNS
-            vec!["2a02:6b8::feed:0ff", "2a02:6b8:0:1::feed:0ff"],
-            "Yandex (77.88.8.8)", // Zero Leakage: public DNS
-        ),
-        _ => (
-            vec!["8.8.8.8", "8.8.4.4"], // Zero Leakage: public DNS
-            vec!["2001:4860:4860::8888", "2001:4860:4860::8844"],
-            "Google (8.8.8.8)", // Zero Leakage: public DNS
-        ),
-    };
+#[cfg(windows)]
+fn secure_dns_script(provider: &crate::dns_restore::Provider) -> String {
+    let v4_str = provider.v4.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(",");
+    let v6_str = provider.v6.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(",");
 
-    #[cfg(windows)]
-    {
-        if !is_running_as_admin() {
-            return Err("DNS ayarlarını değiştirmek için Windows yönetici (Administrator) yetkisi gereklidir. Lütfen uygulamayı yönetici olarak yeniden başlatın.".into());
-        }
-
-        let v4_str = v4.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(",");
-        let v6_str = v6.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(",");
-
-        let script = format!(
-            r#"
+    format!(
+        r#"
 $ErrorActionPreference = 'Stop'
 $v4 = @({v4_str})
 $v6 = @({v6_str})
@@ -1938,47 +1942,36 @@ if ($appliedCount -eq 0 -and $adapters.Count -gt 0) {{
 }}
 Clear-DnsClientCache
 "#
-        );
-        run_powershell_script(&script)?;
+    )
+}
+
+pub fn apply_secure_dns_sync(app: AppHandle, provider: Option<String>) -> Result<(), String> {
+    let provider_key = provider.unwrap_or_else(|| "google".to_string()).to_lowercase();
+    let selected = crate::dns_restore::provider(&provider_key);
+    let prov_name = selected.name;
+
+    #[cfg(windows)]
+    {
+        if !is_running_as_admin() {
+            return Err("DNS ayarlarını değiştirmek için Windows yönetici (Administrator) yetkisi gereklidir. Lütfen uygulamayı yönetici olarak yeniden başlatın.".into());
+        }
+
+        back_up_network_settings(&app)?;
+
+        run_powershell_script(&secure_dns_script(selected))?;
         app.emit("log", format!("[+] güvenli DNS uygulandı: {prov_name} (IPv4 + IPv6)"))
             .ok();
         Ok(())
     }
     #[cfg(target_os = "macos")]
     {
-        let output = std::process::Command::new("networksetup")
-            .arg("-listallnetworkservices")
-            .output()
-            .map_err(|e| format!("Ağ servisleri listelenemedi: {e}"))?;
-
-        let text = String::from_utf8_lossy(&output.stdout);
-        let mut applied_count = 0;
-
-        for line in text.lines() {
-            let trimmed = line.trim();
-            if trimmed.is_empty() || trimmed.starts_with('*') || trimmed.contains("denotes that a network service is disabled") {
-                continue;
-            }
-            let mut cmd = if unsafe { libc::geteuid() } == 0 {
-                std::process::Command::new("networksetup")
-            } else {
-                let mut c = std::process::Command::new("sudo");
-                c.arg("-n").arg("/usr/sbin/networksetup");
-                c
-            };
-            cmd.arg("-setdnsservers").arg(trimmed);
-            for ip in &v4 {
-                cmd.arg(ip);
-            }
-            for ip in &v6 {
-                cmd.arg(ip);
-            }
-            if let Ok(status) = cmd.status() {
-                if status.success() {
-                    applied_count += 1;
-                }
-            }
-        }
+        back_up_network_settings(&app)?;
+        let servers: Vec<std::net::IpAddr> =
+            selected.v4.iter().chain(&selected.v6).filter_map(|ip| ip.parse().ok()).collect();
+        let applied_count = crate::dns_restore::network_services()?
+            .iter()
+            .filter(|service| set_mac_dns(service, &servers))
+            .count();
 
         let _ = std::process::Command::new("dscacheutil").arg("-flushcache").status();
         let _ = std::process::Command::new("killall").args(["-HUP", "mDNSResponder"]).status();
@@ -2005,46 +1998,119 @@ pub async fn apply_secure_dns(app: AppHandle, provider: Option<String>) -> Resul
         .map_err(|e| e.to_string())?
 }
 
+#[cfg(any(windows, target_os = "macos"))]
+fn dns_backup_path(app: &AppHandle) -> PathBuf {
+    app_dir(app).join("dns-backup.json")
+}
+
+/// Must succeed before any DNS or DoH setting is changed.
+#[cfg(any(windows, target_os = "macos"))]
+fn back_up_network_settings(app: &AppHandle) -> Result<(), String> {
+    let path = dns_backup_path(app);
+    let mut backup = crate::dns_restore::Backup::load(&path)?;
+    backup.record(&crate::dns_restore::read_settings()?);
+    backup.save(&path)
+}
+
+#[cfg(windows)]
+fn apply_dns_plan(plan: &[crate::dns_restore::Change], only_connected: bool) -> Result<(), String> {
+    run_powershell_script(&crate::dns_restore::restore_script(plan, only_connected))
+}
+
+#[cfg(target_os = "macos")]
+fn apply_dns_plan(plan: &[crate::dns_restore::Change], _only_connected: bool) -> Result<(), String> {
+    let failed: Vec<&str> = plan
+        .iter()
+        .filter(|change| !set_mac_dns(&change.guid, &change.servers))
+        .map(|change| change.guid.as_str())
+        .collect();
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("DNS şu ağ servislerinde değiştirilemedi: {}", failed.join(", ")))
+    }
+}
+
+/// An empty list returns the service to automatic DNS.
+#[cfg(target_os = "macos")]
+fn set_mac_dns(service: &str, servers: &[std::net::IpAddr]) -> bool {
+    let mut cmd = privileged_command("/usr/sbin/networksetup");
+    cmd.args(["-setdnsservers", service]);
+    if servers.is_empty() {
+        cmd.arg("empty");
+    }
+    cmd.args(servers.iter().map(|ip| ip.to_string()));
+    cmd.status().map(|status| status.success()).unwrap_or(false)
+}
+
+/// Puts back the DNS and DoH settings found before Anticore changed them.
+/// Settings that are not ours stay as they are.
+#[cfg(any(windows, target_os = "macos"))]
+fn restore_network_settings(app: &AppHandle) -> Result<(), String> {
+    use crate::dns_restore::{read_settings, Backup};
+
+    let path = dns_backup_path(app);
+    let backup = Backup::load(&path)?;
+    let current = read_settings()?;
+    let plan = backup.restore_plan(&current);
+    let doh = backup.doh_to_restore(&current);
+    if !plan.is_empty() || doh.is_some() {
+        #[cfg(windows)]
+        if !is_running_as_admin() {
+            return Err("DNS ayarlarını geri yüklemek için Windows yönetici (Administrator) yetkisi gereklidir.".into());
+        }
+        // Restore DoH even when an adapter fails, then report the failure.
+        let dns_result = if plan.is_empty() { Ok(()) } else { apply_dns_plan(&plan, false) };
+        #[cfg(windows)]
+        if let Some(doh) = doh {
+            restore_doh_registry(&doh)?;
+        }
+        dns_result?;
+        crate::net_teardown::flush_dns_cache();
+    }
+    // Disconnected or removed adapters keep the backup for a later attempt.
+    if backup.restore_plan(&read_settings()?).is_empty() {
+        let _ = std::fs::remove_file(&path);
+    }
+    app.emit("log", "[*] DNS ayarları Anticore öncesindeki haline döndürüldü".to_string()).ok();
+    Ok(())
+}
+
+#[cfg(windows)]
+fn restore_doh_registry(doh: &crate::dns_restore::Doh) -> Result<(), String> {
+    let key = windows_registry::LOCAL_MACHINE
+        .create("SYSTEM\\CurrentControlSet\\Services\\Dnscache\\Parameters")
+        .map_err(|e| format!("Dnscache kayıt defteri açılamadı (Yönetici yetkisi gerekli): {e}"))?;
+    match doh.auto {
+        Some(value) => key.set_u32("EnableAutoDoh", value),
+        None => key.remove_value("EnableAutoDoh"),
+    }
+    .map_err(|e| format!("DoH ayarı geri yüklenemedi: {e}"))?;
+    match &doh.template {
+        Some(value) => key.set_string("AutoDohTemplate", value).map_err(|e| format!("DoH ayarı geri yüklenemedi: {e}"))?,
+        // Absent is already the wanted state.
+        None => { let _ = key.remove_value("AutoDohTemplate"); }
+    }
+    Ok(())
+}
+
 pub fn reset_dns_sync(app: AppHandle) -> Result<(), String> {
     #[cfg(windows)]
     {
         if !is_running_as_admin() {
             return Err("DNS ayarlarını sıfırlamak için Windows yönetici (Administrator) yetkisi gereklidir.".into());
         }
-        let script = r#"
-$ErrorActionPreference = 'Stop'
-$adapters = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' }
-foreach ($a in $adapters) {
-    try {
-        Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ResetServerAddresses -ErrorAction Stop
-    } catch {}
-}
-Clear-DnsClientCache
-"#;
-        run_powershell_script(script)?;
-        app.emit("log", "[*] DNS ayarları DHCP'ye döndürüldü".to_string())
+        let backup = crate::dns_restore::Backup::load(&dns_backup_path(&app))?;
+        let plan = backup.dhcp_plan(&crate::dns_restore::read_settings()?);
+        apply_dns_plan(&plan, true)?;
+        app.emit("log", "[*] DNS ayarları DHCP'ye döndürüldü (statik IP'li bağdaştırıcılar DNS'siz bırakılmadı)".to_string())
             .ok();
         Ok(())
     }
     #[cfg(target_os = "macos")]
     {
-        if let Ok(output) = std::process::Command::new("networksetup").arg("-listallnetworkservices").output() {
-            let text = String::from_utf8_lossy(&output.stdout);
-            for line in text.lines() {
-                let trimmed = line.trim();
-                if trimmed.is_empty() || trimmed.starts_with('*') || trimmed.contains("denotes that a network service is disabled") {
-                    continue;
-                }
-                let mut cmd = if unsafe { libc::geteuid() } == 0 {
-                    std::process::Command::new("networksetup")
-                } else {
-                    let mut c = std::process::Command::new("sudo");
-                    c.arg("-n").arg("/usr/sbin/networksetup");
-                    c
-                };
-                let _ = cmd.args(["-setdnsservers", trimmed, "empty"]).status();
-            }
-        }
+        let backup = crate::dns_restore::Backup::load(&dns_backup_path(&app))?;
+        apply_dns_plan(&backup.dhcp_plan(&crate::dns_restore::read_settings()?), true)?;
         let _ = std::process::Command::new("dscacheutil").arg("-flushcache").status();
         let _ = std::process::Command::new("killall").args(["-HUP", "mDNSResponder"]).status();
 
@@ -2930,12 +2996,13 @@ pub fn apply_doh_registry(app: AppHandle, template: Option<String>) -> Result<()
     if !is_running_as_admin() {
         return Err("DoH (DNS over HTTPS) kayıt defteri anahtarlarını yazmak için Windows yönetici (Administrator) yetkisi gereklidir.".into());
     }
+    back_up_network_settings(&app)?;
     let params_path = "SYSTEM\\CurrentControlSet\\Services\\Dnscache\\Parameters";
     let key = windows_registry::LOCAL_MACHINE
         .create(params_path)
         .map_err(|e| format!("Dnscache kayıt defteri açılamadı (Yönetici yetkisi gerekli): {e}"))?;
 
-    key.set_u32("EnableAutoDoh", 2)
+    key.set_u32("EnableAutoDoh", crate::dns_restore::AUTO_DOH_ON)
         .map_err(|e| format!("EnableAutoDoh yazılamadı: {e}"))?;
 
     if let Some(tpl) = &template {
@@ -3030,9 +3097,10 @@ pub async fn factory_reset(app: AppHandle) -> Result<(), String> {
         set_startup_enabled_sync(app.clone(), false).ok();
 
         // 6. DNS ve DoH kayıt defterini sıfırla
-        reset_dns_sync(app.clone()).ok();
-        #[cfg(windows)]
-        reset_doh_registry(app.clone()).ok();
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Err(error) = restore_network_settings(&app) {
+            app.emit("log", format!("[!] {error}")).ok();
+        }
 
         // 7. Log dosyasını temizle
         clear_log_file(app.clone()).ok();
@@ -3066,7 +3134,7 @@ pub async fn purge_system(app: AppHandle) -> Result<(), String> {
                 let _ = std::fs::remove_file(plist_path);
             }
             let _ = silent_command("pkill").args(["-9", "-f", "anticore-cli"]).output();
-            let _ = silent_command("pfctl").args(["-F", "all"]).output();
+            clear_pf_rules();
         }
 
         #[cfg(windows)]
@@ -3081,9 +3149,10 @@ pub async fn purge_system(app: AppHandle) -> Result<(), String> {
         }
 
         // 3. DNS ve DoH kayıtlarını sıfırla, önbelleği boşalt
-        reset_dns_sync(app.clone()).ok();
-        #[cfg(windows)]
-        reset_doh_registry(app.clone()).ok();
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Err(error) = restore_network_settings(&app) {
+            app.emit("log", format!("[!] {error}")).ok();
+        }
         crate::net_teardown::flush_dns_cache();
 
         // 4. Başlangıç görevlerini (schtasks / registry) sil
@@ -3398,7 +3467,7 @@ ipconfig /flushdns
         {
             let _ = std::process::Command::new("dscacheutil").arg("-flushcache").status();
             let _ = std::process::Command::new("killall").args(["-HUP", "mDNSResponder"]).status();
-            let _ = std::process::Command::new("pfctl").args(["-F", "all"]).status();
+            clear_pf_rules();
             app.emit("log", "[+] macOS ağ ve paket filtresi (pfctl) yığını başarıyla temizlendi".to_string()).ok();
             Ok("macOS DNS ve paket filtresi (pf) kuralları başarıyla sıfırlandı.".to_string())
         }
@@ -3987,8 +4056,7 @@ pub async fn install_update_direct(
             }
 
             // Motoru ve çalışan alt servisleri zarifçe kapat
-            let engine = app.state::<Engine>();
-            let _ = prepare_for_update(app.clone(), engine);
+            let _ = prepare_for_update(app.clone());
 
             #[cfg(windows)]
             {
@@ -4297,8 +4365,8 @@ pub async fn sync_default_blacklist(app: AppHandle) -> Result<usize, String> {
             std::fs::write(&p, &updated_text)
                 .map_err(|e| format!("Hedef listesi kaydedilemedi: {e}"))?;
 
-            let new_bl = anticore_core::config::Blacklist::from_lines(&updated_text);
-            engine.update_blacklist(new_bl);
+            // Not from_lines: that would drop the all-sites mode and the exemptions.
+            engine.update_blacklist(load_blacklist(&app));
             app.emit("log", format!("[+] {added_count} eksik çekirdek ve medya CDN hedefi listeye eklendi")).ok();
         }
 
@@ -4442,22 +4510,44 @@ pub fn hide_quick_panel(app: AppHandle) {
     }
 }
 
+/// True when the driver image lies inside `dir`. Other tools load the same
+/// WinDivert driver from their own folders.
+#[cfg(windows)]
+fn is_driver_inside(image_path: &str, dir: &Path) -> bool {
+    let image = image_path.trim_start_matches(r"\??\").to_lowercase();
+    let dir = dir.to_string_lossy().to_lowercase();
+    Path::new(&image).starts_with(Path::new(&dir))
+}
+
+/// Unloads the WinDivert driver if it was loaded from our folder, so that an
+/// update can replace the file.
+#[cfg(windows)]
+fn stop_own_driver() {
+    let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) else {
+        return;
+    };
+    let image = windows_registry::LOCAL_MACHINE
+        .open("SYSTEM\\CurrentControlSet\\Services\\WinDivert")
+        .and_then(|key| key.get_string("ImagePath"))
+        .unwrap_or_default();
+    if is_driver_inside(&image, &dir) {
+        let _ = silent_command("net").args(["stop", "WinDivert"]).status();
+    }
+}
+
+/// Stops every Anticore component so that its files can be replaced.
 #[tauri::command]
-pub fn prepare_for_update(app: AppHandle, engine: tauri::State<Engine>) -> Result<(), String> {
-    // 1. Çalışan motoru durdur
-    if engine.running.load(Ordering::SeqCst) {
-        let _ = stop_engine_sync(app.clone());
+pub fn prepare_for_update(app: AppHandle) -> Result<(), String> {
+    // 1. Panel motoru, bağımsız motor ve servis
+    if let Err(error) = stop_engine_sync(app.clone()) {
+        app.emit("log", format!("[!] {error}")).ok();
     }
 
-    // 2. Windows: Bağımsız süreçleri, servisleri ve sürücüleri temizle
+    // 2. Windows: kaydı olmayan motor süreci ve kendi sürücümüz
     #[cfg(windows)]
     {
         let _ = silent_command("taskkill").args(["/F", "/IM", "anticore-cli.exe"]).status();
-        let _ = silent_command("taskkill").args(["/F", "/IM", "goodbyedpi.exe"]).status();
-        let _ = silent_command("taskkill").args(["/F", "/IM", "winws.exe"]).status();
-        let _ = silent_command("net").args(["stop", "AnticoreService"]).status();
-        let _ = silent_command("net").args(["stop", "WinDivert"]).status();
-        let _ = silent_command("net").args(["stop", "WinDivert14"]).status();
+        stop_own_driver();
     }
 
     // 3. macOS: LaunchDaemon servisini ve arka plan cli süreçlerini sonlandır, pf kurallarını temizle
@@ -4469,17 +4559,22 @@ pub fn prepare_for_update(app: AppHandle, engine: tauri::State<Engine>) -> Resul
         let _ = std::process::Command::new("pkill")
             .args(["-9", "-f", "anticore-cli"])
             .status();
-        let _ = std::process::Command::new("pfctl")
-            .args(["-a", "com.monolithworks.anticore", "-F", "all"])
-            .status();
+        clear_pf_rules();
     }
 
     Ok(())
 }
 
+/// Leaves the installed service, a detached engine and other tools running:
+/// the user started them to work without the panel.
 #[tauri::command]
-pub fn exit_app(app: AppHandle, engine: tauri::State<Engine>) {
-    let _ = prepare_for_update(app.clone(), engine);
+pub fn exit_app(app: AppHandle) {
+    let _ = app.state::<Engine>().stop();
+    // On macOS the panel's own engine is a separate root process.
+    #[cfg(target_os = "macos")]
+    if is_detached_running(&app) {
+        let _ = detached_stop_sync(app.clone());
+    }
     app.exit(0);
 }
 
@@ -5338,6 +5433,17 @@ mod tests {
         assert!(verify_minisign(pubkey, &sig, &data).is_err(), "değiştirilmiş paket reddedilmeli");
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn only_our_own_driver_is_stopped() {
+        let ours = Path::new(r"C:\Program Files\Anticore");
+        assert!(is_driver_inside(r"\??\C:\Program Files\Anticore\WinDivert64.sys", ours));
+        assert!(is_driver_inside(r"\??\c:\program files\anticore\bin\WinDivert64.sys", ours));
+        assert!(!is_driver_inside(r"\??\C:\GoodbyeDPI\x86_64\WinDivert64.sys", ours));
+        assert!(!is_driver_inside(r"\??\C:\Program Files\Anticore Other\WinDivert64.sys", ours));
+        assert!(!is_driver_inside("", ours));
+    }
+
     #[test]
     fn detects_newer_patch_and_minor() {
         assert!(is_trusted_release_url("https://github.com/MonarchDevLab/Anticore/releases/download/v0.3.9/Anticore_0.3.9_x64-setup.exe"));
@@ -5481,6 +5587,113 @@ mod tests {
         assert!(is_poisoned_or_bogus_ip(&isp_v6));
         assert!(is_poisoned_or_bogus_ip(&loopback_v6));
         assert!(!is_poisoned_or_bogus_ip(&clean_v6));
+    }
+
+    #[cfg(windows)]
+    fn change_dns_back(original: &crate::dns_restore::Settings) -> Result<(), String> {
+        let current = crate::dns_restore::read_settings()?;
+        let plan: Vec<_> = original
+            .interfaces
+            .iter()
+            .filter(|(guid, interface)| current.interfaces.get(*guid) != Some(*interface))
+            .map(|(guid, interface)| crate::dns_restore::Change {
+                guid: guid.clone(),
+                servers: interface.v4.iter().chain(&interface.v6).copied().collect(),
+            })
+            .collect();
+        if !plan.is_empty() {
+            apply_dns_plan(&plan, false)?;
+        }
+        restore_doh_registry(&original.doh)?;
+        crate::net_teardown::flush_dns_cache();
+        Ok(())
+    }
+
+    /// Changes the DNS of the connected adapter and puts it back. Needs an
+    /// elevated shell: `cargo test --lib live_dns -- --ignored --nocapture`.
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn live_dns_and_doh_return_to_the_user_settings() {
+        use crate::dns_restore::{provider, read_settings, Backup, Change, Doh, Settings, AUTO_DOH_ON};
+        use std::net::{IpAddr, TcpStream, ToSocketAddrs};
+
+        struct PutBack(Settings);
+        impl Drop for PutBack {
+            fn drop(&mut self) {
+                match change_dns_back(&self.0) {
+                    Ok(()) => eprintln!("[6/6] your own settings are back"),
+                    Err(error) => eprintln!("COULD NOT PUT SETTINGS BACK: {error}; original: {:?}", self.0),
+                }
+            }
+        }
+        let online = || {
+            crate::net_teardown::flush_dns_cache();
+            // Windows needs a moment to use the new servers.
+            (0..5).any(|_| {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                ("example.com", 443).to_socket_addrs().is_ok_and(|mut addresses| {
+                    addresses.any(|a| TcpStream::connect_timeout(&a, std::time::Duration::from_secs(5)).is_ok())
+                })
+            })
+        };
+
+        assert!(is_running_as_admin(), "run this from an elevated shell");
+        eprintln!("[1/6] reading network settings, this can take a minute");
+        let guid = run_powershell(
+            "(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | Select-Object -First 1).InterfaceGuid",
+        )
+        .trim()
+        .to_ascii_uppercase();
+        let _put_back = PutBack(read_settings().unwrap());
+        assert!(_put_back.0.interfaces.contains_key(&guid), "no connected physical adapter");
+        let now = || {
+            let settings = read_settings().unwrap();
+            (settings.interfaces[&guid].clone(), settings)
+        };
+
+        eprintln!("[2/6] setting a DNS pair that belongs to no provider");
+        let user_v4: Vec<IpAddr> = vec!["1.1.1.1".parse().unwrap(), "8.8.8.8".parse().unwrap()]; // Zero Leakage: public DNS
+        apply_dns_plan(&[Change { guid: guid.clone(), servers: user_v4.clone() }], false).unwrap();
+        let user_doh = Doh { auto: Some(0), template: None };
+        restore_doh_registry(&user_doh).unwrap();
+        let (user, before) = now();
+        assert_eq!((&user.v4, user.v6.len()), (&user_v4, 0));
+        assert_eq!(before.doh, user_doh);
+
+        let path = std::env::temp_dir().join(format!("anticore-live-dns-{}.json", std::process::id()));
+        for key in ["google", "quad9"] {
+            eprintln!("[3/6] applying secure DNS: {key}");
+            let mut backup = Backup::load(&path).unwrap();
+            backup.record(&read_settings().unwrap());
+            backup.save(&path).unwrap();
+            run_powershell_script(&secure_dns_script(provider(key))).unwrap();
+            restore_doh_registry(&Doh { auto: Some(AUTO_DOH_ON), template: None }).unwrap();
+            let (applied, _) = now();
+            let expected: Vec<IpAddr> = provider(key).v4.iter().map(|ip| ip.parse().unwrap()).collect();
+            assert_eq!(applied.v4, expected);
+            assert!(online(), "no connection with {key}");
+        }
+
+        eprintln!("[4/6] restoring the settings from before Anticore");
+        let backup = Backup::load(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        let (_, current) = now();
+        // Other adapters may still carry servers from an older release.
+        let own = |plan: Vec<Change>| plan.into_iter().filter(|c| c.guid == guid).collect::<Vec<_>>();
+        apply_dns_plan(&own(backup.restore_plan(&current)), false).unwrap();
+        restore_doh_registry(&backup.doh_to_restore(&current).unwrap()).unwrap();
+        let (restored, after) = now();
+        assert_eq!(restored, user);
+        assert_eq!(after.doh, user_doh);
+        assert!(online(), "no connection after restore");
+
+        eprintln!("[5/6] resetting DNS to automatic");
+        apply_dns_plan(&own(backup.dhcp_plan(&after)), true).unwrap();
+        let (automatic, _) = now();
+        assert_eq!(automatic.v4.is_empty(), automatic.dhcp);
+        assert!(automatic.v6.is_empty());
+        assert!(online(), "no connection with automatic DNS");
     }
 
     #[test]

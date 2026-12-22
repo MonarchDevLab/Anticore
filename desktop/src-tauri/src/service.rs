@@ -154,6 +154,39 @@ pub fn extract_domain_from_packet(raw: &[u8]) -> Option<(String, u16)> {
     None
 }
 
+/// Releases the capture when the packet thread ends for any reason, including a
+/// panic. An open WinDivert handle without a reader holds back every new
+/// connection on the machine, so cleanup must not depend on a normal return.
+#[cfg(windows)]
+struct WorkerExitGuard<T> {
+    handles: Arc<Mutex<Vec<T>>>,
+    started_at: Arc<Mutex<Option<Instant>>>,
+    running: Arc<AtomicBool>,
+}
+
+#[cfg(windows)]
+impl<T> Drop for WorkerExitGuard<T> {
+    fn drop(&mut self) {
+        // Never unwrap here: a second panic while unwinding aborts the process.
+        self.handles.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        *self.started_at.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        self.running.store(false, Ordering::SeqCst);
+    }
+}
+
+/// The tunnel must never outlive the proxy that serves it, or all traffic on the
+/// device goes nowhere. Every Android shutdown and failure path ends here.
+#[cfg(target_os = "android")]
+fn close_tunnel_then_proxy(proxy: &Mutex<Option<anticore_core::proxy::LanProxy>>) {
+    crate::android_bridge::set_socks_port(0);
+    let _ = crate::android_bridge::stop_vpn_service();
+    crate::android_bridge::wait_tunnel_closed();
+    let taken = proxy.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(mut proxy) = taken {
+        tauri::async_runtime::block_on(proxy.stop_and_wait());
+    }
+}
+
 pub struct Engine {
     pub running: Arc<AtomicBool>,
     pub stats: Arc<Stats>,
@@ -236,6 +269,7 @@ impl Engine {
         dll_dir: Option<std::path::PathBuf>,
         on_log: impl Fn(String) + Send + 'static,
     ) -> Result<(), String> {
+        use anticore_core::dispatch::{decide_packet, deliver, Delivery, PassthroughReason, SendFailures};
         use anticore_transport_win::WinDivert;
 
         let mut worker = self.worker.lock().unwrap();
@@ -243,7 +277,8 @@ impl Engine {
             return Err("Motor zaten çalışıyor".into());
         }
         if let Some(previous) = worker.take() {
-            previous.join().map_err(|_| "Önceki motor iş parçacığı başarısız oldu")?;
+            // A panicked worker already released its capture through the exit guard.
+            let _ = previous.join();
         }
         *self.profile_id.lock().unwrap() = profile_id.to_string();
         self.stop_flag.store(false, Ordering::SeqCst);
@@ -251,10 +286,8 @@ impl Engine {
         self.stats.packets_touched.store(0, Ordering::Relaxed);
         self.stats.passthrough.store(0, Ordering::Relaxed);
 
-        let running = self.running.clone();
         let stop = self.stop_flag.clone();
         let stats = self.stats.clone();
-        let started_at = self.started_at.clone();
         let profile_id = profile_id.to_string();
         let captured_domains_ref = self.captured_domains.clone();
 
@@ -302,12 +335,17 @@ impl Engine {
         }
         let blacklist_ref = self.blacklist.clone();
 
-        *self.active_handles.lock().unwrap() = handles;
-        let active_handles = self.active_handles.clone();
+        *self.active_handles.lock().unwrap_or_else(|e| e.into_inner()) = handles;
+        let exit_guard = WorkerExitGuard {
+            handles: self.active_handles.clone(),
+            started_at: self.started_at.clone(),
+            running: self.running.clone(),
+        };
         *self.started_at.lock().unwrap() = Some(Instant::now());
         self.running.store(true, Ordering::SeqCst);
 
         let handle = std::thread::Builder::new().name("anticore-packets".into()).spawn(move || {
+            let exit_guard = exit_guard;
             let initial_count = blacklist_ref.read().map(|b| b.len()).unwrap_or(0);
             on_log(format!(
                 "[+] motor aktif | profil={profile_id} | {initial_count} hedef domain",
@@ -316,6 +354,7 @@ impl Engine {
             let mut pid_cache: LruCache<u16, (u32, Option<String>)> = LruCache::new(NonZeroUsize::new(1000).unwrap());
             let mut buf = vec![0u8; 65_535];
             let mut consecutive_recv_errors = 0u32;
+            let mut send_failures = SendFailures::default();
             loop {
                 let Some((n, addr)) = divert.recv(&mut buf) else {
                     if stop.load(Ordering::SeqCst) {
@@ -333,6 +372,32 @@ impl Engine {
                 stats.packets_seen.fetch_add(1, Ordering::Relaxed);
 
                 let raw = &buf[..n];
+                let decision = {
+                    let bl_guard = blacklist_ref.read().unwrap_or_else(|e| e.into_inner());
+                    decide_packet(raw, &bl_guard, &steps)
+                };
+                let mut cause = String::new();
+                let delivery = deliver(decision, raw, |packet| {
+                    let ok = divert.send(packet, &addr);
+                    if !ok {
+                        cause = std::io::Error::last_os_error().to_string();
+                    }
+                    ok
+                });
+                match delivery {
+                    Delivery::Passed(PassthroughReason::TooLarge | PassthroughReason::NotTargeted) => {
+                        stats.passthrough.fetch_add(1, Ordering::Relaxed);
+                    }
+                    Delivery::Rewritten => {
+                        stats.packets_touched.fetch_add(1, Ordering::Relaxed);
+                    }
+                    _ => {}
+                }
+                if let Some(line) = send_failures.record(delivery, &cause) {
+                    on_log(line);
+                }
+
+                // Statistics come after the send: process lookup must not delay the packet.
                 if let Some((domain, port)) = extract_domain_from_packet(raw) {
                     let (pid, process_name) = if let Some((pid, name)) = pid_cache.get(&port) {
                         (*pid, name.clone())
@@ -363,49 +428,15 @@ impl Engine {
                         }
                     }
                 }
-                use anticore_core::dispatch::{decide_packet, PacketDecision, PassthroughReason};
-                let decision = {
-                    let bl_guard = blacklist_ref.read().unwrap();
-                    decide_packet(raw, &bl_guard, &steps)
-                };
-                match decision {
-                    PacketDecision::Passthrough(reason) => {
-                        let _ = divert.send(raw, &addr);
-                        if matches!(reason, PassthroughReason::TooLarge | PassthroughReason::NotTargeted) {
-                            stats.passthrough.fetch_add(1, Ordering::Relaxed);
-                        }
-                    }
-                    PacketDecision::Rewrite(segments) => {
-                        let mut ok = true;
-                        for seg in &segments {
-                            if !divert.send(seg, &addr) {
-                                ok = false;
-                                break;
-                            }
-                        }
-                        if ok {
-                            stats.packets_touched.fetch_add(1, Ordering::Relaxed);
-                        }
-                        // ponytail: enjeksiyon yarıda kaldıysa orijinali yollama —
-                        // TCP state bozulur, DPI uyanır. Paket drop edilir; TCP
-                        // yeniden deneme mekanizması bağlantıyı kurtarır.
-                    }
-                }
             }
-            active_handles.lock().unwrap().clear();
-            *started_at.lock().unwrap() = None;
-            running.store(false, Ordering::SeqCst);
+            drop(exit_guard);
             on_log("[*] motor durduruldu".into());
         });
 
         match handle {
             Ok(handle) => *worker = Some(handle),
-            Err(error) => {
-                self.active_handles.lock().unwrap().clear();
-                *self.started_at.lock().unwrap() = None;
-                self.running.store(false, Ordering::SeqCst);
-                return Err(format!("Motor iş parçacığı başlatılamadı: {error}"));
-            }
+            // Dropping the unspawned closure runs the exit guard.
+            Err(error) => return Err(format!("Motor iş parçacığı başlatılamadı: {error}")),
         }
         Ok(())
     }
@@ -420,7 +451,7 @@ impl Engine {
         _dll_dir: Option<std::path::PathBuf>,
         on_log: impl Fn(String) + Send + 'static,
     ) -> Result<(), String> {
-        use anticore_core::dispatch::{decide_packet, PacketDecision, PassthroughReason};
+        use anticore_core::dispatch::{decide_packet, deliver, Delivery, PassthroughReason, SendFailures};
         use anticore_core::transport::PacketTransport;
         use anticore_transport_macos::UtunTransport;
 
@@ -468,6 +499,7 @@ impl Engine {
             ));
             let mut buf = vec![0u8; 65_535];
             let mut consecutive_errors = 0u32;
+            let mut send_failures = SendFailures::default();
             loop {
                 if stop.load(Ordering::SeqCst) {
                     break;
@@ -502,25 +534,21 @@ impl Engine {
                     let bl_guard = blacklist_ref.read().unwrap();
                     decide_packet(raw, &bl_guard, &steps)
                 };
-                match decision {
-                    PacketDecision::Passthrough(reason) => {
-                        let _ = transport_for_thread.send(raw, &meta);
-                        if matches!(reason, PassthroughReason::TooLarge | PassthroughReason::NotTargeted) {
-                            stats.passthrough.fetch_add(1, Ordering::Relaxed);
-                        }
+                let mut cause = String::new();
+                let delivery = deliver(decision, raw, |packet| {
+                    transport_for_thread.send(packet, &meta).map_err(|e| cause = e).is_ok()
+                });
+                match delivery {
+                    Delivery::Passed(PassthroughReason::TooLarge | PassthroughReason::NotTargeted) => {
+                        stats.passthrough.fetch_add(1, Ordering::Relaxed);
                     }
-                    PacketDecision::Rewrite(segments) => {
-                        let mut ok = true;
-                        for seg in &segments {
-                            if transport_for_thread.send(seg, &meta).is_err() {
-                                ok = false;
-                                break;
-                            }
-                        }
-                        if ok {
-                            stats.packets_touched.fetch_add(1, Ordering::Relaxed);
-                        }
+                    Delivery::Rewritten => {
+                        stats.packets_touched.fetch_add(1, Ordering::Relaxed);
                     }
+                    _ => {}
+                }
+                if let Some(line) = send_failures.record(delivery, &cause) {
+                    on_log(line);
                 }
             }
             if let Some(t) = active_transport.lock().unwrap().take() {
@@ -600,7 +628,11 @@ impl Engine {
 
         let bound_port = tauri::async_runtime::block_on(async {
             proxy.start_with_fallback().await
-        }).map_err(|e| format!("Yerel Android SOCKS5 proxy sunucusu başlatılamadı: {e}"))?;
+        }).map_err(|e| {
+            // On a restart the previous tunnel is still open at this point.
+            close_tunnel_then_proxy(&self.android_proxy);
+            format!("Yerel Android SOCKS5 proxy sunucusu başlatılamadı: {e}")
+        })?;
 
         crate::android_bridge::set_socks_port(bound_port);
 
@@ -608,19 +640,9 @@ impl Engine {
             *lock = Some(proxy);
         }
 
-        let cleanup_proxy_on_err = || {
-            if let Ok(mut lock) = self.android_proxy.lock() {
-                if let Some(mut p) = lock.take() {
-                    tauri::async_runtime::block_on(async {
-                        p.stop_and_wait().await;
-                    });
-                }
-            }
-        };
-
         // 2. Android VpnService'i başlat (hevtunnel aktif SOCKS5 portu üzerinden çalışacak)
         if let Err(e) = crate::android_bridge::start_vpn_service() {
-            cleanup_proxy_on_err();
+            close_tunnel_then_proxy(&self.android_proxy);
             return Err(e);
         }
 
@@ -631,7 +653,7 @@ impl Engine {
                 break;
             }
             if crate::android_bridge::is_permission_denied() {
-                cleanup_proxy_on_err();
+                close_tunnel_then_proxy(&self.android_proxy);
                 return Err("VPN izni kullanıcı tarafından reddedildi".into());
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
@@ -639,7 +661,7 @@ impl Engine {
         }
 
         if tun_fd < 0 {
-            cleanup_proxy_on_err();
+            close_tunnel_then_proxy(&self.android_proxy);
             return Err("Android TUN arabirimi zaman aşımına uğradı (İzin onaylanmamış olabilir)".into());
         }
 
@@ -670,6 +692,18 @@ impl Engine {
                 ));
 
                 while !stop.load(Ordering::SeqCst) && crate::android_bridge::is_vpn_running() {
+                    let proxy_alive = android_proxy_ref
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .as_ref()
+                        .is_some_and(|proxy| proxy.is_alive());
+                    if !proxy_alive {
+                        if !stop.load(Ordering::SeqCst) {
+                            on_log("[!] Yerel proxy durdu; internet kesilmesin diye VPN tüneli kapatılıyor".into());
+                        }
+                        break;
+                    }
+
                     let snap = proxy_stats.snapshot();
                     stats.packets_seen.store(snap.total_connections, Ordering::Relaxed);
                     stats.packets_touched.store(snap.total_connections, Ordering::Relaxed);
@@ -697,10 +731,9 @@ impl Engine {
                     std::thread::sleep(std::time::Duration::from_millis(500));
                 }
 
-                if let Ok(mut lock) = android_proxy_ref.lock() {
-                    if let Some(mut p) = lock.take() {
-                        p.stop();
-                    }
+                // When stop or restart was requested, the requester owns the shutdown order.
+                if !stop.load(Ordering::SeqCst) {
+                    close_tunnel_then_proxy(&android_proxy_ref);
                 }
                 *started_at.lock().unwrap() = None;
                 running.store(false, Ordering::SeqCst);
@@ -713,6 +746,7 @@ impl Engine {
                 Ok(())
             }
             Err(e) => {
+                close_tunnel_then_proxy(&self.android_proxy);
                 *self.started_at.lock().unwrap() = None;
                 self.running.store(false, Ordering::SeqCst);
                 Err(format!("Android motor iş parçacığı başlatılamadı: {e}"))
@@ -742,13 +776,14 @@ impl Engine {
         }
         self.stop_flag.store(true, Ordering::SeqCst);
         {
-            let handles = self.active_handles.lock().unwrap();
+            let handles = self.active_handles.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(main) = handles.first() {
                 main.shutdown()?;
             }
         }
         if let Some(h) = worker.take() {
-            h.join().map_err(|_| "Motor iş parçacığı başarısız oldu")?;
+            // A panicked worker is stopped too; its capture is already released.
+            let _ = h.join();
         }
         Ok(())
     }
@@ -773,19 +808,13 @@ impl Engine {
     pub fn stop(&self) -> Result<(), String> {
         let mut worker = self.worker.lock().unwrap();
         if worker.is_none() && !self.running.load(Ordering::SeqCst) {
+            // A tunnel may exist without this engine, for example after a process restart.
+            close_tunnel_then_proxy(&self.android_proxy);
             return Err("Motor zaten durdurulmuş".into());
         }
         self.stop_flag.store(true, Ordering::SeqCst);
-        let _ = crate::android_bridge::stop_vpn_service();
+        close_tunnel_then_proxy(&self.android_proxy);
         self.active_tun_fd.store(-1, Ordering::SeqCst);
-
-        if let Ok(mut lock) = self.android_proxy.lock() {
-            if let Some(mut proxy) = lock.take() {
-                tauri::async_runtime::block_on(async {
-                    proxy.stop_and_wait().await;
-                });
-            }
-        }
 
         if let Some(h) = worker.take() {
             let _ = h.join();
@@ -798,5 +827,77 @@ impl Engine {
     #[cfg(all(not(windows), not(target_os = "macos"), not(target_os = "android")))]
     pub fn stop(&self) -> Result<(), String> {
         Err("Motor çalışmıyor".into())
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn worker_panic_releases_capture_handles_and_running_state() {
+        let running = Arc::new(AtomicBool::new(true));
+        let started_at = Arc::new(Mutex::new(Some(Instant::now())));
+        let capture = Arc::new(());
+        let handles = Arc::new(Mutex::new(vec![capture.clone()]));
+        let guard = WorkerExitGuard {
+            handles: handles.clone(),
+            started_at: started_at.clone(),
+            running: running.clone(),
+        };
+
+        // Poison the handle lock as well: cleanup must survive it.
+        let poisoner = handles.clone();
+        let _ = std::thread::spawn(move || {
+            let _lock = poisoner.lock().unwrap();
+            panic!("poison");
+        })
+        .join();
+
+        let worker = std::thread::spawn(move || {
+            let _guard = guard;
+            panic!("packet loop failure");
+        });
+        assert!(worker.join().is_err());
+
+        assert!(!running.load(Ordering::SeqCst));
+        assert!(started_at.lock().unwrap().is_none());
+        assert_eq!(Arc::strong_count(&capture), 1, "capture handle leaked");
+    }
+
+    /// Needs an elevated shell and loads the WinDivert driver:
+    /// `cargo test --lib live_panic -- --ignored`
+    #[test]
+    #[ignore]
+    fn live_panic_in_packet_thread_allows_restart() {
+        let dll_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine/vendor/windivert");
+        let engine = Engine::new();
+        let start = |on_log: fn(String)| {
+            engine.start(
+                "universal",
+                anticore_core::config::Blacklist::default(),
+                Vec::new(),
+                &EngineConfig::default(),
+                Some(dll_dir.clone()),
+                on_log,
+            )
+        };
+
+        start(|line| {
+            if line.contains("motor aktif") {
+                panic!("injected packet thread failure");
+            }
+        })
+        .unwrap();
+        let deadline = Instant::now() + std::time::Duration::from_secs(3);
+        while engine.running.load(Ordering::SeqCst) && Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(!engine.running.load(Ordering::SeqCst), "engine still reports running");
+        assert!(engine.active_handles.lock().unwrap().is_empty(), "handles still open");
+
+        start(|_| {}).expect("restart after panic");
+        engine.stop().expect("stop after restart");
+        assert!(!engine.running.load(Ordering::SeqCst));
     }
 }

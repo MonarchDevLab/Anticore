@@ -140,6 +140,9 @@ fn load_blacklist_from(data_dir: Option<&Path>) -> Blacklist {
         .and_then(|v| v.get("all_sites").and_then(|x| x.as_bool()))
         .unwrap_or(true);
     bl.set_target_all(all_sites);
+    if let Some(text) = data_dir.and_then(|dir| std::fs::read_to_string(dir.join("passthrough.txt")).ok()) {
+        bl.set_exemptions(&text);
+    }
     bl
 }
 
@@ -243,6 +246,7 @@ fn live_loop(
     lan_share: bool,
     stop_flag: Option<&std::sync::atomic::AtomicBool>,
 ) -> Result<(), String> {
+    use anticore_core::dispatch::{decide_packet, deliver, Delivery, PassthroughReason, SendFailures};
     use anticore_transport_win::{WinDivert, WINDIVERT_FLAG_DROP};
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::Arc;
@@ -288,6 +292,7 @@ fn live_loop(
     let touched = Arc::new(AtomicU64::new(0));
     let passthrough = Arc::new(AtomicU64::new(0));
     let stop_sync = Arc::new(AtomicBool::new(false));
+    let stop_requested = Arc::new(AtomicBool::new(false));
 
     let sync_worker = data_dir.map(|dir| {
         let stats_path = dir.join("detached-stats.json");
@@ -298,6 +303,11 @@ fn live_loop(
         let touched_c = touched.clone();
         let pass_c = passthrough.clone();
         let stop_c = stop_sync.clone();
+        // The service is stopped through the service manager instead.
+        let detached = stop_flag.is_none().then(|| (dir.to_path_buf(), stop_requested.clone(), wd.clone()));
+        if let Some((dir, ..)) = &detached {
+            anticore_core::config::take_stop_request(dir); // left over from an earlier run
+        }
 
         let initial_json = serde_json::json!({
             "profile_id": profile,
@@ -317,6 +327,14 @@ fn live_loop(
                 std::thread::sleep(std::time::Duration::from_millis(500));
                 if stop_c.load(Ordering::Relaxed) {
                     break;
+                }
+                if let Some((dir, requested, capture)) = &detached {
+                    if anticore_core::config::take_stop_request(dir) {
+                        requested.store(true, Ordering::SeqCst);
+                        if let Err(error) = capture.shutdown() {
+                            eprintln!("{error}");
+                        }
+                    }
                 }
                 let s = seen_c.load(Ordering::Relaxed);
                 let t = touched_c.load(Ordering::Relaxed);
@@ -344,9 +362,12 @@ fn live_loop(
 
     let mut buf = vec![0u8; 65_535];
     let mut consecutive_errors = 0u32;
+    let mut send_failures = SendFailures::default();
     loop {
         let Some((n, addr)) = wd.recv(&mut buf) else {
-            if stop_flag.is_some_and(|stop| stop.load(std::sync::atomic::Ordering::SeqCst)) {
+            if stop_requested.load(Ordering::SeqCst)
+                || stop_flag.is_some_and(|stop| stop.load(std::sync::atomic::Ordering::SeqCst))
+            {
                 break;
             }
             consecutive_errors += 1;
@@ -365,25 +386,25 @@ fn live_loop(
         consecutive_errors = 0;
         seen.fetch_add(1, Ordering::Relaxed);
         let raw = &buf[..n];
-        match anticore_core::dispatch::decide_packet(raw, blacklist, steps) {
-            anticore_core::dispatch::PacketDecision::Passthrough(reason) => {
-                let _ = wd.send(raw, &addr);
-                if matches!(reason, anticore_core::dispatch::PassthroughReason::TooLarge | anticore_core::dispatch::PassthroughReason::NotTargeted) {
-                    passthrough.fetch_add(1, Ordering::Relaxed);
-                }
+        let mut cause = String::new();
+        let delivery = deliver(decide_packet(raw, blacklist, steps), raw, |packet| {
+            let ok = wd.send(packet, &addr);
+            if !ok {
+                cause = std::io::Error::last_os_error().to_string();
             }
-            anticore_core::dispatch::PacketDecision::Rewrite(segments) => {
-                let mut ok = true;
-                for seg in &segments {
-                    if !wd.send(seg, &addr) {
-                        ok = false;
-                        break;
-                    }
-                }
-                if ok {
-                    touched.fetch_add(1, Ordering::Relaxed);
-                }
+            ok
+        });
+        match delivery {
+            Delivery::Passed(PassthroughReason::TooLarge | PassthroughReason::NotTargeted) => {
+                passthrough.fetch_add(1, Ordering::Relaxed);
             }
+            Delivery::Rewritten => {
+                touched.fetch_add(1, Ordering::Relaxed);
+            }
+            _ => {}
+        }
+        if let Some(line) = send_failures.record(delivery, &cause) {
+            eprintln!("{line}");
         }
     }
     stop_sync.store(true, Ordering::Relaxed);
@@ -525,13 +546,14 @@ fn live_loop_macos(
     pasif_savunma: bool,
     quic_engelle: bool,
 ) -> Result<(), String> {
-    use anticore_core::dispatch::{decide_packet, PacketDecision, PassthroughReason};
+    use anticore_core::dispatch::{decide_packet, deliver, Delivery, PassthroughReason, SendFailures};
     use anticore_core::transport::PacketTransport;
     use anticore_transport_macos::UtunTransport;
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::Arc;
 
     println!("[*] macOS utun ve pfctl motoru yükleniyor (root yetkisi gerekir)...");
+    anticore_transport_macos::pfctl::clear_rules_on_termination();
     let transport = UtunTransport::open(pasif_savunma, quic_engelle)?;
 
     if pasif_savunma {
@@ -613,6 +635,7 @@ fn live_loop_macos(
 
     let mut buf = vec![0u8; 65_535];
     let mut consecutive_errors = 0u32;
+    let mut send_failures = SendFailures::default();
     loop {
         let Some((n, meta)) = transport.recv(&mut buf) else {
             consecutive_errors += 1;
@@ -629,25 +652,21 @@ fn live_loop_macos(
         consecutive_errors = 0;
         seen.fetch_add(1, Ordering::Relaxed);
         let raw = &buf[..n];
-        match decide_packet(raw, blacklist, steps) {
-            PacketDecision::Passthrough(reason) => {
-                let _ = transport.send(raw, &meta);
-                if matches!(reason, PassthroughReason::TooLarge | PassthroughReason::NotTargeted) {
-                    passthrough.fetch_add(1, Ordering::Relaxed);
-                }
+        let mut cause = String::new();
+        let delivery = deliver(decide_packet(raw, blacklist, steps), raw, |packet| {
+            transport.send(packet, &meta).map_err(|e| cause = e).is_ok()
+        });
+        match delivery {
+            Delivery::Passed(PassthroughReason::TooLarge | PassthroughReason::NotTargeted) => {
+                passthrough.fetch_add(1, Ordering::Relaxed);
             }
-            PacketDecision::Rewrite(segments) => {
-                let mut ok = true;
-                for seg in &segments {
-                    if transport.send(seg, &meta).is_err() {
-                        ok = false;
-                        break;
-                    }
-                }
-                if ok {
-                    touched.fetch_add(1, Ordering::Relaxed);
-                }
+            Delivery::Rewritten => {
+                touched.fetch_add(1, Ordering::Relaxed);
             }
+            _ => {}
+        }
+        if let Some(line) = send_failures.record(delivery, &cause) {
+            eprintln!("{line}");
         }
     }
 }

@@ -77,6 +77,8 @@ class AnticoreVpnService : VpnService() {
 
         @JvmStatic
         fun stopVpnService(context: Context) {
+            // No service, nothing to stop. A start still in flight is refused by the port check.
+            if (instance == null) return
             try {
                 val intent = Intent(context, AnticoreVpnService::class.java).apply {
                     action = ACTION_STOP
@@ -106,8 +108,10 @@ class AnticoreVpnService : VpnService() {
             establishTunnel()
         } catch (e: Throwable) {
             Log.e(TAG, "onStartCommand başlatma hatası: ${e.message}", e)
+            stopVpnInternal()
         }
-        return START_STICKY
+        // The proxy lives in this process. A sticky restart would bring back a tunnel without it.
+        return START_NOT_STICKY
     }
 
     private fun createNotificationChannel() {
@@ -181,8 +185,7 @@ class AnticoreVpnService : VpnService() {
 
     private var activeHevPort: Int = -1
 
-    private fun startHevTunnelWithPort(fd: Int) {
-        val socksPort = AnticoreBridge.socksPort
+    private fun startHevTunnelWithPort(fd: Int, socksPort: Int) {
         val tun2socksConfig = """
             |tunnel:
             |  mtu: $VPN_MTU
@@ -198,13 +201,10 @@ class AnticoreVpnService : VpnService() {
         configFile.writeText(tun2socksConfig)
 
         Log.i(TAG, "Starting hevtunnel with config: ${configFile.absolutePath} (fd=$fd, port=$socksPort, mtu=$VPN_MTU)")
-        try {
-            TProxyService.TProxyStartService(configFile.absolutePath, fd)
-            activeHevPort = socksPort
-            Log.i(TAG, "hevtunnel başarıyla başlatıldı (port=$socksPort)")
-        } catch (t: Throwable) {
-            Log.e(TAG, "hevtunnel başlatma hatası: ${t.message}", t)
-        }
+        // Failures propagate: a tunnel nobody reads would swallow all traffic.
+        TProxyService.TProxyStartService(configFile.absolutePath, fd)
+        activeHevPort = socksPort
+        Log.i(TAG, "hevtunnel başarıyla başlatıldı (port=$socksPort)")
     }
 
     private fun hasGlobalPhysicalIpv6(): Boolean {
@@ -239,14 +239,21 @@ class AnticoreVpnService : VpnService() {
     }
 
     private fun establishTunnel() {
+        val socksPort = AnticoreBridge.socksPort
+        if (socksPort == 0) {
+            Log.w(TAG, "Yerel proxy çalışmıyor; VPN tüneli kurulmuyor")
+            stopVpnInternal()
+            return
+        }
+
         if (vpnInterface != null && isRunning) {
             Log.i(TAG, "VPN tüneli zaten kurulu, TUN fd yeniden bildiriliyor")
             vpnInterface?.let { pfd ->
-                if (activeHevPort != AnticoreBridge.socksPort) {
+                if (activeHevPort != socksPort) {
                     try {
                         TProxyService.TProxyStopService()
                     } catch (_: Throwable) {}
-                    startHevTunnelWithPort(pfd.fd)
+                    startHevTunnelWithPort(pfd.fd, socksPort)
                 }
                 AnticoreBridge.onTunReady(pfd.fd)
             }
@@ -302,12 +309,17 @@ class AnticoreVpnService : VpnService() {
                 return
             }
 
+            val fd = pfd.fd
+            // The native side polls vpnInterface, so publish it only once traffic is served.
+            try {
+                startHevTunnelWithPort(fd, socksPort)
+            } catch (t: Throwable) {
+                pfd.close()
+                throw t
+            }
             vpnInterface = pfd
             isRunning = true
-            val fd = pfd.fd
             Log.i(TAG, "VPN tüneli başarıyla açıldı, TUN fd=$fd")
-
-            startHevTunnelWithPort(fd)
 
             // TUN tanıtıcısını doğrudan yerel Rust motoruna aktar
             AnticoreBridge.onTunReady(fd)
@@ -326,9 +338,9 @@ class AnticoreVpnService : VpnService() {
             } catch (e: Throwable) {
                 Log.w(TAG, "WakeLock edinme hatası: ${e.message}")
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.e(TAG, "VPN tüneli kurulamadı: ${e.message}", e)
-            stopSelf()
+            stopVpnInternal()
         }
     }
 
