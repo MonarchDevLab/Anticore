@@ -22,10 +22,25 @@ static TUN_FD: AtomicI32 = AtomicI32::new(-1);
 static VPN_ACTIVE: AtomicBool = AtomicBool::new(false);
 #[allow(dead_code)]
 static PERMISSION_DENIED: AtomicBool = AtomicBool::new(false);
-static SOCKS_PORT: AtomicU16 = AtomicU16::new(10808);
+/// Port of the running local proxy; 0 means there is none. The VPN service
+/// refuses to open a tunnel while this is 0.
+static SOCKS_PORT: AtomicU16 = AtomicU16::new(0);
 
+#[cfg(target_os = "android")]
 pub fn set_socks_port(port: u16) {
     SOCKS_PORT.store(port, Ordering::SeqCst);
+    let Some(jvm) = JVM.get() else { return };
+    if let Ok(mut env) = jvm.attach_current_thread() {
+        if let Ok(bridge_class) = resolve_bridge_class(&mut env) {
+            let _ = env.call_static_method(
+                &bridge_class,
+                "setSocksPortFromNative",
+                "(I)V",
+                &[jni::objects::JValue::Int(port as i32)],
+            );
+            let _ = clear_and_describe_exception(&mut env);
+        }
+    }
 }
 
 pub fn get_socks_port() -> u16 {
@@ -184,15 +199,6 @@ pub fn start_vpn_service() -> Result<(), String> {
         .map_err(|e| format!("JVM iş parçacığı bağlanamadı: {e}"))?;
 
     let bridge_class = resolve_bridge_class(&mut env)?;
-    let port = SOCKS_PORT.load(Ordering::SeqCst) as i32;
-    let _ = env.call_static_method(
-        &bridge_class,
-        "setSocksPortFromNative",
-        "(I)V",
-        &[jni::objects::JValue::Int(port)],
-    );
-    let _ = clear_and_describe_exception(&mut env);
-
     let res = env
         .call_static_method(&bridge_class, "startVpnFromNative", "()Z", &[])
         .map_err(|e| {
@@ -260,26 +266,35 @@ pub fn get_tun_fd() -> i32 {
     if current >= 0 {
         return current;
     }
-    // JVM üzerinden doğrudan servisin dosya tanıtıcısını sorgula
-    if let Some(jvm) = JVM.get() {
-        if let Ok(mut env) = jvm.attach_current_thread() {
-            if let Ok(bridge_class) = resolve_bridge_class(&mut env) {
-                if let Ok(res) = env.call_static_method(&bridge_class, "getTunFdFromNative", "()I", &[]) {
-                    let _ = clear_and_describe_exception(&mut env);
-                    if let Ok(fd) = res.i() {
-                        if fd >= 0 {
-                            TUN_FD.store(fd, Ordering::SeqCst);
-                            VPN_ACTIVE.store(true, Ordering::SeqCst);
-                            return fd;
-                        }
-                    }
-                } else {
-                    let _ = clear_and_describe_exception(&mut env);
-                }
-            }
-        }
+    let fd = query_service_tun_fd();
+    if fd >= 0 {
+        TUN_FD.store(fd, Ordering::SeqCst);
+        VPN_ACTIVE.store(true, Ordering::SeqCst);
     }
-    -1
+    fd
+}
+
+/// JVM üzerinden doğrudan servisin dosya tanıtıcısını sorgular; önbelleği değiştirmez.
+#[cfg(target_os = "android")]
+fn query_service_tun_fd() -> i32 {
+    let Some(jvm) = JVM.get() else { return -1 };
+    let Ok(mut env) = jvm.attach_current_thread() else { return -1 };
+    let Ok(bridge_class) = resolve_bridge_class(&mut env) else { return -1 };
+    let result = env.call_static_method(&bridge_class, "getTunFdFromNative", "()I", &[]);
+    let _ = clear_and_describe_exception(&mut env);
+    result.and_then(|value| value.i()).unwrap_or(-1)
+}
+
+/// The service closes the tunnel asynchronously. Wait until its descriptor is
+/// gone, for at most two seconds, before taking the proxy away.
+#[cfg(target_os = "android")]
+pub fn wait_tunnel_closed() {
+    for _ in 0..40 {
+        if query_service_tun_fd() < 0 {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
 }
 
 #[cfg(target_os = "android")]

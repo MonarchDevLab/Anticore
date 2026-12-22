@@ -25,12 +25,13 @@ object AnticoreBridge {
         }
     }
 
+    /** Port of the running local proxy; 0 means there is none and no tunnel may open. */
     @Volatile
-    var socksPort: Int = 10808
+    var socksPort: Int = 0
 
     @JvmStatic
     fun setSocksPortFromNative(port: Int) {
-        if (port in 1..65535) {
+        if (port in 0..65535) {
             socksPort = port
             Log.d(TAG, "SOCKS5 port set from native: $port")
         }

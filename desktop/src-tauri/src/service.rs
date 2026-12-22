@@ -174,6 +174,19 @@ impl<T> Drop for WorkerExitGuard<T> {
     }
 }
 
+/// The tunnel must never outlive the proxy that serves it, or all traffic on the
+/// device goes nowhere. Every Android shutdown and failure path ends here.
+#[cfg(target_os = "android")]
+fn close_tunnel_then_proxy(proxy: &Mutex<Option<anticore_core::proxy::LanProxy>>) {
+    crate::android_bridge::set_socks_port(0);
+    let _ = crate::android_bridge::stop_vpn_service();
+    crate::android_bridge::wait_tunnel_closed();
+    let taken = proxy.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(mut proxy) = taken {
+        tauri::async_runtime::block_on(proxy.stop_and_wait());
+    }
+}
+
 pub struct Engine {
     pub running: Arc<AtomicBool>,
     pub stats: Arc<Stats>,
@@ -620,7 +633,11 @@ impl Engine {
 
         let bound_port = tauri::async_runtime::block_on(async {
             proxy.start_with_fallback().await
-        }).map_err(|e| format!("Yerel Android SOCKS5 proxy sunucusu başlatılamadı: {e}"))?;
+        }).map_err(|e| {
+            // On a restart the previous tunnel is still open at this point.
+            close_tunnel_then_proxy(&self.android_proxy);
+            format!("Yerel Android SOCKS5 proxy sunucusu başlatılamadı: {e}")
+        })?;
 
         crate::android_bridge::set_socks_port(bound_port);
 
@@ -628,19 +645,9 @@ impl Engine {
             *lock = Some(proxy);
         }
 
-        let cleanup_proxy_on_err = || {
-            if let Ok(mut lock) = self.android_proxy.lock() {
-                if let Some(mut p) = lock.take() {
-                    tauri::async_runtime::block_on(async {
-                        p.stop_and_wait().await;
-                    });
-                }
-            }
-        };
-
         // 2. Android VpnService'i başlat (hevtunnel aktif SOCKS5 portu üzerinden çalışacak)
         if let Err(e) = crate::android_bridge::start_vpn_service() {
-            cleanup_proxy_on_err();
+            close_tunnel_then_proxy(&self.android_proxy);
             return Err(e);
         }
 
@@ -651,7 +658,7 @@ impl Engine {
                 break;
             }
             if crate::android_bridge::is_permission_denied() {
-                cleanup_proxy_on_err();
+                close_tunnel_then_proxy(&self.android_proxy);
                 return Err("VPN izni kullanıcı tarafından reddedildi".into());
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
@@ -659,7 +666,7 @@ impl Engine {
         }
 
         if tun_fd < 0 {
-            cleanup_proxy_on_err();
+            close_tunnel_then_proxy(&self.android_proxy);
             return Err("Android TUN arabirimi zaman aşımına uğradı (İzin onaylanmamış olabilir)".into());
         }
 
@@ -690,6 +697,18 @@ impl Engine {
                 ));
 
                 while !stop.load(Ordering::SeqCst) && crate::android_bridge::is_vpn_running() {
+                    let proxy_alive = android_proxy_ref
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .as_ref()
+                        .is_some_and(|proxy| proxy.is_alive());
+                    if !proxy_alive {
+                        if !stop.load(Ordering::SeqCst) {
+                            on_log("[!] Yerel proxy durdu; internet kesilmesin diye VPN tüneli kapatılıyor".into());
+                        }
+                        break;
+                    }
+
                     let snap = proxy_stats.snapshot();
                     stats.packets_seen.store(snap.total_connections, Ordering::Relaxed);
                     stats.packets_touched.store(snap.total_connections, Ordering::Relaxed);
@@ -717,10 +736,9 @@ impl Engine {
                     std::thread::sleep(std::time::Duration::from_millis(500));
                 }
 
-                if let Ok(mut lock) = android_proxy_ref.lock() {
-                    if let Some(mut p) = lock.take() {
-                        p.stop();
-                    }
+                // When stop or restart was requested, the requester owns the shutdown order.
+                if !stop.load(Ordering::SeqCst) {
+                    close_tunnel_then_proxy(&android_proxy_ref);
                 }
                 *started_at.lock().unwrap() = None;
                 running.store(false, Ordering::SeqCst);
@@ -733,6 +751,7 @@ impl Engine {
                 Ok(())
             }
             Err(e) => {
+                close_tunnel_then_proxy(&self.android_proxy);
                 *self.started_at.lock().unwrap() = None;
                 self.running.store(false, Ordering::SeqCst);
                 Err(format!("Android motor iş parçacığı başlatılamadı: {e}"))
@@ -794,19 +813,13 @@ impl Engine {
     pub fn stop(&self) -> Result<(), String> {
         let mut worker = self.worker.lock().unwrap();
         if worker.is_none() && !self.running.load(Ordering::SeqCst) {
+            // A tunnel may exist without this engine, for example after a process restart.
+            close_tunnel_then_proxy(&self.android_proxy);
             return Err("Motor zaten durdurulmuş".into());
         }
         self.stop_flag.store(true, Ordering::SeqCst);
-        let _ = crate::android_bridge::stop_vpn_service();
+        close_tunnel_then_proxy(&self.android_proxy);
         self.active_tun_fd.store(-1, Ordering::SeqCst);
-
-        if let Ok(mut lock) = self.android_proxy.lock() {
-            if let Some(mut proxy) = lock.take() {
-                tauri::async_runtime::block_on(async {
-                    proxy.stop_and_wait().await;
-                });
-            }
-        }
 
         if let Some(h) = worker.take() {
             let _ = h.join();
