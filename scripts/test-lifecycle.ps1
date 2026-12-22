@@ -7,6 +7,7 @@
 #
 # Snapshot/Compare need no elevation. Use them around an action in the app
 # (DNS apply and reset, factory reset, update) to prove settings are restored.
+# Build the engine first: cargo build --release --manifest-path engine/Cargo.toml
 # The panel engine is covered by: cargo test --lib live_panic -- --ignored
 [CmdletBinding()]
 param(
@@ -21,7 +22,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-if (-not $Motor) { $Motor = Join-Path $root 'bin\anticore.exe' }
+if (-not $Motor) { $Motor = Join-Path $root 'engine\target\release\anticore.exe' }
 $recoverySeconds = 3
 
 function Get-NetworkState {
@@ -69,6 +70,11 @@ if ($Action -ne 'Run') {
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Administrator required' }
 if (-not (Test-Path -LiteralPath $Motor)) { throw "Engine not found: $Motor" }
+# The engine loads the driver from its own folder; a plain cargo build has none.
+foreach ($name in 'WinDivert.dll', 'WinDivert64.sys') {
+    $beside = Join-Path (Split-Path -Parent $Motor) $name
+    if (-not (Test-Path -LiteralPath $beside)) { Copy-Item -LiteralPath (Join-Path $root "engine\vendor\windivert\$name") -Destination $beside }
+}
 if (Get-Service AnticoreService -ErrorAction SilentlyContinue) { throw 'Existing service present; refusing to replace it' }
 if (Get-Process anticore, anticore-cli, anticore-desktop -ErrorAction SilentlyContinue) { throw 'Close Anticore first' }
 
@@ -136,6 +142,13 @@ try {
     Add-Check 'running target' (Test-Https $TargetUrl)
     Stop-Engine
     Test-Recovery 'after kill'
+
+    Start-Engine
+    New-Item -ItemType File -Path (Join-Path $data 'detached.stop') | Out-Null
+    $stopped = $engine.WaitForExit($recoverySeconds * 1000)
+    Add-Check 'engine stops on request' $stopped
+    Stop-Engine
+    Test-Recovery 'after requested stop'
 
     if ($DownloadUrl) {
         $reference = Join-Path $data 'reference.bin'
