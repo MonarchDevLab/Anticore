@@ -434,7 +434,6 @@ Var AppStartMenuFolder
 
 ; 8. Finish page
 ; ANTICORE: own page with the same two choices as the original
-!define MUI_FINISHPAGE_NOAUTOCLOSE
 AutoCloseWindow false
 Var FinishRun
 Var FinishShortcut
