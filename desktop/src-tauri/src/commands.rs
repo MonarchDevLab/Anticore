@@ -1999,8 +1999,11 @@ pub async fn apply_secure_dns(app: AppHandle, provider: Option<String>) -> Resul
 }
 
 #[cfg(any(windows, target_os = "macos"))]
+const DNS_BACKUP_FILE: &str = "dns-backup.json";
+
+#[cfg(any(windows, target_os = "macos"))]
 fn dns_backup_path(app: &AppHandle) -> PathBuf {
-    app_dir(app).join("dns-backup.json")
+    app_dir(app).join(DNS_BACKUP_FILE)
 }
 
 /// Must succeed before any DNS or DoH setting is changed.
@@ -2047,9 +2050,17 @@ fn set_mac_dns(service: &str, servers: &[std::net::IpAddr]) -> bool {
 /// Settings that are not ours stay as they are.
 #[cfg(any(windows, target_os = "macos"))]
 fn restore_network_settings(app: &AppHandle) -> Result<(), String> {
+    restore_network_settings_in(&app_dir(app))?;
+    app.emit("log", "[*] DNS ayarları Anticore öncesindeki haline döndürüldü".to_string()).ok();
+    Ok(())
+}
+
+/// Works without a running app, for the uninstaller.
+#[cfg(any(windows, target_os = "macos"))]
+pub(crate) fn restore_network_settings_in(data_dir: &Path) -> Result<(), String> {
     use crate::dns_restore::{read_settings, Backup};
 
-    let path = dns_backup_path(app);
+    let path = data_dir.join(DNS_BACKUP_FILE);
     let backup = Backup::load(&path)?;
     let current = read_settings()?;
     let plan = backup.restore_plan(&current);
@@ -2072,7 +2083,6 @@ fn restore_network_settings(app: &AppHandle) -> Result<(), String> {
     if backup.restore_plan(&read_settings()?).is_empty() {
         let _ = std::fs::remove_file(&path);
     }
-    app.emit("log", "[*] DNS ayarları Anticore öncesindeki haline döndürüldü".to_string()).ok();
     Ok(())
 }
 
@@ -4513,7 +4523,7 @@ pub fn hide_quick_panel(app: AppHandle) {
 /// True when the driver image lies inside `dir`. Other tools load the same
 /// WinDivert driver from their own folders.
 #[cfg(windows)]
-fn is_driver_inside(image_path: &str, dir: &Path) -> bool {
+pub(crate) fn is_driver_inside(image_path: &str, dir: &Path) -> bool {
     let image = image_path.trim_start_matches(r"\??\").to_lowercase();
     let dir = dir.to_string_lossy().to_lowercase();
     Path::new(&image).starts_with(Path::new(&dir))

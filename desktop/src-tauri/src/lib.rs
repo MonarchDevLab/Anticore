@@ -6,11 +6,19 @@ pub mod net_teardown;
 pub mod process;
 mod service;
 mod tray;
+#[cfg(windows)]
+mod uninstall;
 
 use service::Engine;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before anything that opens a window or writes driver files.
+    #[cfg(windows)]
+    if let Some(code) = uninstall::run_if_requested() {
+        std::process::exit(code);
+    }
+
     std::panic::set_hook(Box::new(|info| {
         let msg = format!("PANIC: {info}\n");
         let _ = std::fs::write("panic.log", &msg);
