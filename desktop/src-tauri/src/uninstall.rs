@@ -43,6 +43,10 @@ fn cleanup(install_dir: &Path, data_dir: Option<PathBuf>) -> Result<(), String> 
         .env("ANTICORE_STOP_DIR", install_dir)
         .env("ANTICORE_KEEP_PID", std::process::id().to_string())
         .output();
+    // Written by our panic hooks; the uninstallers do not know them, so the folder would stay.
+    for log in ["panic.log", "anticore-cli-panic.log"] {
+        let _ = std::fs::remove_file(install_dir.join(log));
+    }
 
     let service = windows_registry::LOCAL_MACHINE
         .open(format!("SYSTEM\\CurrentControlSet\\Services\\{SERVICE_NAME}"))

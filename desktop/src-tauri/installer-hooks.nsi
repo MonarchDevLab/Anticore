@@ -24,11 +24,16 @@ Var AnticoreServiceWasRunning
   ${EndIf}
 !macroend
 
-Function AnticoreFilesInUse
-  StrCpy $1 0
+!macro AnticoreCheckAllInUse
   !insertmacro AnticoreCheckInUse "anticore-desktop.exe"
   !insertmacro AnticoreCheckInUse "anticore-cli.exe"
+  !insertmacro AnticoreCheckInUse "anticore.exe" ; name used by the MSI
   !insertmacro AnticoreCheckInUse "WinDivert64.sys"
+!macroend
+
+Function AnticoreFilesInUse
+  StrCpy $1 0
+  !insertmacro AnticoreCheckAllInUse
   ClearErrors
 FunctionEnd
 
@@ -82,6 +87,7 @@ Function AnticoreGuiInit
   ${IfNot} ${Errors}
     Call AnticoreStopRunning
     ${If} $1 = 1
+      SetErrorLevel 1
       Quit
     ${EndIf}
   ${EndIf}
@@ -116,6 +122,14 @@ FunctionEnd
       Abort
     ${EndIf}
     anticore_cleanup_done:
+    ; Without approval nothing was stopped. Going on would report success but
+    ; leave the running engine and its service behind.
+    StrCpy $1 0
+    !insertmacro AnticoreCheckAllInUse
+    ${If} $1 = 1
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(acInUse)" /SD IDCANCEL IDRETRY anticore_cleanup
+      Abort
+    ${EndIf}
     ClearErrors
   ${EndIf}
 !macroend

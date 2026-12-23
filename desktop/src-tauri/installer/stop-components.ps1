@@ -29,10 +29,11 @@ function Stop-OwnService([string]$Name) {
 }
 
 Stop-OwnService 'AnticoreService'
+# The MSI names the engine anticore.exe.
 # Win32_Process also reports 64-bit paths to a 32-bit host such as the installer's.
 Get-CimInstance Win32_Process |
     Where-Object { $_.ProcessId -ne $KeepPid -and $_.ExecutablePath -and (Test-Inside $_.ExecutablePath) } |
-    Where-Object { $_.Name -in 'anticore-cli.exe', 'anticore-desktop.exe' } |
+    Where-Object { $_.Name -in 'anticore-cli.exe', 'anticore.exe', 'anticore-desktop.exe' } |
     ForEach-Object {
         Stop-Process -Id $_.ProcessId -Force
         Wait-Process -Id $_.ProcessId -Timeout 5

@@ -299,14 +299,14 @@ Function PageReinstall
     Pop $R4
     ${IfThen} $(^RTL) = 1 ${|} nsDialogs::SetRTL $(^RTL) ${|}
 
-    ${NSD_CreateLabel} 0 0 100% 24u $R1
+    ${NSD_CreateLabel} 0 0 100% 42u $R1
     Pop $R1
 
-    ${NSD_CreateRadioButton} 0 40u 100% 10u $R2
+    ${NSD_CreateRadioButton} 0 50u 100% 10u $R2
     Pop $R2
     ${NSD_OnClick} $R2 PageReinstallUpdateSelection
 
-    ${NSD_CreateRadioButton} 0 58u 100% 10u $R3
+    ${NSD_CreateRadioButton} 0 68u 100% 10u $R3
     Pop $R3
     ; Disable this radio button if downgrading and downgrades are disabled
     !if "${ALLOWDOWNGRADES}" == "false"
