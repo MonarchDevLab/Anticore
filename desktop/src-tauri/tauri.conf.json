@@ -60,7 +60,11 @@
     },
     "windows": {
       "nsis": {
-        "installerHooks": "installer-hooks.nsi"
+        "template": "installer/installer.nsi",
+        "installerHooks": "installer-hooks.nsi",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "languages": ["English", "Turkish", "German", "French", "Russian"]
       },
       "wix": {
         "fragmentPaths": ["installer/uninstall-cleanup.wxs"],

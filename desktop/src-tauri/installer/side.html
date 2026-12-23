@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- Source of side.png, the left panel of the Windows installer (300 x 520 at 2x).
+     Render: chrome --headless --allow-file-access-from-files -force-device-scale-factor=2 -window-size=300,520 -screenshot=side.png side.html -->
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Fira;src:url(../../src/assets/fonts/fira-sans-800-latin.woff2);font-weight:800}
+@font-face{font-family:Fira;src:url(../../src/assets/fonts/fira-sans-500-latin.woff2);font-weight:500}
+*{margin:0;box-sizing:border-box}
+html{background:#01030b}
+body{width:300px;height:520px;overflow:hidden;background:#01030b;font-family:Fira;position:relative;
+ background-image:radial-gradient(circle at 50% 205px,rgba(0,245,155,.20),rgba(0,237,255,.07) 46%,transparent 68%),
+ linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);
+ background-size:auto,24px 24px,24px 24px;border-right:1px solid #162038}
+img{position:absolute;left:35px;top:74px;width:230px}
+h1{position:absolute;left:0;right:0;top:326px;text-align:center;font-size:38px;font-weight:800;letter-spacing:-.5px;color:#f1f5f9}
+h1 b{color:#00edff;font-weight:800}
+p{position:absolute;left:0;right:0;bottom:26px;text-align:center;font-size:12px;font-weight:500;color:#94a3b8}
+</style>
+<img src="../../../assets/anticore-3d-logo-transparent.png" alt="">
+<h1>ANTI<b>CORE</b></h1>
+<p>Monolith Works</p>
