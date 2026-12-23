@@ -61,6 +61,10 @@
     "windows": {
       "nsis": {
         "installerHooks": "installer-hooks.nsi"
+      },
+      "wix": {
+        "fragmentPaths": ["installer/uninstall-cleanup.wxs"],
+        "componentGroupRefs": ["AnticoreUninstallCleanupGroup"]
       }
     },
     "resources": {

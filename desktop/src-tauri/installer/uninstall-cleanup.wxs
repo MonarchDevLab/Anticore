@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <!-- Runs as LocalSystem, so the user's data folder is passed in. -->
+    <CustomAction Id="AnticoreUninstallCleanup" FileKey="Path"
+                  ExeCommand="--uninstall-cleanup --data-dir &quot;[AppDataFolder]com.anticore.desktop&quot;"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="AnticoreUninstallCleanup" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
+    <!-- Empty: a reference to it links this fragment into the package. -->
+    <ComponentGroup Id="AnticoreUninstallCleanupGroup" />
+  </Fragment>
+</Wix>
